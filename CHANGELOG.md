@@ -10,6 +10,7 @@ This file separates development changes from verified outcomes. A version headin
 - Explicit keyboard/gamepad input-mode focus, stale action cleanup across page/visibility changes.
 - Dialog-local A/B handlers and explicit default-cancel focus, tested with actual window-dispatched injected keys. Touchscreen-to-gamepad return paths and focused-action hints are now covered.
 - Frameless staged loading screen with cancel, actual-frame readiness, bounded first-frame deadline and non-destructive stalled-frame notice. No timer pretends that video has appeared.
+- Discovery now keeps UNKNOWN separate from READY in the home and pairing lists. Login-PIN submission rearms the native connection watchdog; pre-frame B cancellation is covered without establishing a console connection.
 - Native real-session Surface presentation with local menus, explicit rest confirmation, aspect-fit handling and input-overlay isolation.
 - Native-statistics telemetry HUD and stale-aware sampling model; RTT is labelled as connection RTT, not end-to-end input latency.
 - Session/cancellation/storage audit, including late callbacks, disposed executors, network cancellation and encrypted-record consistency.

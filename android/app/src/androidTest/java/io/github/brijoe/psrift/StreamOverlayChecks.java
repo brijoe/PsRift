@@ -55,6 +55,10 @@ public final class StreamOverlayChecks extends Instrumentation {
                 ui(()->{View f=activity.getCurrentFocus();check(f instanceof Button&&((Button)f).getText().toString().equals(language.equals("en")?"Cancel":"取消"),"rest defaults cancel");});
                 key(KeyEvent.KEYCODE_BUTTON_B);modal("end");key(KeyEvent.KEYCODE_BUTTON_B);modal("menu");key(KeyEvent.KEYCODE_BUTTON_B);modal("");
                 Activity last=activity;ui(last::finish);activity=null;
+                activity=startActivitySync(new Intent().setClassName(getTargetContext().getPackageName(),RealStreamActivity.class.getName()).putExtra("presentationTestMode",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
+                key(KeyEvent.KEYCODE_BUTTON_B);
+                ui(()->{try{check(activity.isFinishing(),"B cancels pre-frame loading");check(field("connector")==null,"cancel never creates connector");}catch(Exception e){throw new AssertionError(e);}});
+                activity=null;
             }
             result.putString("stream","PASS: "+checks+" bilingual native stream-overlay checks. Debug presentation only: no console connection, wake, gameplay input or rest request.\n");
         }catch(Throwable e){exit=1;result.putString("stream","FAIL after "+checks+" overlay checks: "+e.getClass().getSimpleName()+": "+e.getMessage()+"\n");}

@@ -232,7 +232,7 @@ class ComposeHomeActivity : ComponentActivity() {
         var availability by remember(revision) { mutableStateOf("checking") }
         DisposableEffect(address,revision) {
             val scanner=if(address.isNotBlank()) LanDiscovery({ hosts ->
-                availability=hosts.firstOrNull { it.address==address }?.let { if(it.standby) "standby" else "ready" } ?: "unknown"
+                availability=hosts.firstOrNull { it.address==address }?.let { if(it.standby) "standby" else if(it.ready) "ready" else "unknown" } ?: "unknown"
             }, { availability="unknown" }).also { it.search() } else null
             onDispose { scanner?.close() }
         }

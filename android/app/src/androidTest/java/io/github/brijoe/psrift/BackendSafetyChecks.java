@@ -61,6 +61,10 @@ public final class BackendSafetyChecks extends Instrumentation {
             PsnAuth.RequestCancellation cancellation=new PsnAuth.RequestCancellation();cancellation.cancel();cancellation.cancel();
             failed=false;try{PsnAuth.INSTANCE.fetchAccountId("synthetic",cancellation);}catch(java.util.concurrent.CancellationException expected){failed=true;}
             check(failed&&cancellation.isCancelled(),"cancel before exchange does not perform network");
+            LanDiscovery.Host unknownHost=new LanDiscovery.Host("Synthetic","192.0.2.1",false,false);
+            check(!unknownHost.getReady()&&!unknownHost.getStandby(),"unknown discovery does not imply ready");
+            LanDiscovery.Host readyHost=new LanDiscovery.Host("Synthetic","192.0.2.1",false,true);
+            check(readyHost.getReady()&&!readyHost.getStandby(),"ready status is explicit");
             AtomicInteger callbacks=new AtomicInteger();
             LanConsoleConnector finished=new LanConsoleConnector(new LanConsoleConnector.Listener(){
                 public void onChecking(){callbacks.incrementAndGet();}public void onWakeRequested(){callbacks.incrementAndGet();}

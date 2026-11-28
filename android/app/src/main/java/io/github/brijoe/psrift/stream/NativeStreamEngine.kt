@@ -315,7 +315,18 @@ class NativeStreamEngine(private val listener: Listener) {
     fun setLoginPin(pin: String) {
         // Do not retain, persist, interpolate or log the PIN. Native API expects ASCII digits.
         if (pin.length != 4 || pin.any { it !in '0'..'9' }) return
-        operate { it.session.setLoginPin(pin) }
+        operate { context ->
+            context.session.setLoginPin(pin)
+            if (!context.connected) {
+                context.connectTimeout?.cancel(false)
+                context.connectTimeout = worker.schedule({
+                    if (isRunning(context) && !context.connected) {
+                        closeRunning(false)
+                        post(context.generation) { listener.onQuit(ERROR_CONNECTION_TIMEOUT, true) }
+                    }
+                }, 40, TimeUnit.SECONDS)
+            }
+        }
     }
 
     private fun pollStats(context: Running) {

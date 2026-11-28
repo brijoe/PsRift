@@ -332,10 +332,10 @@ class PairingActivity : Activity() {
         discoveryStatus.text = t("正在搜索同一网络的 PS5…", "Searching for PS5 on this network…")
         discovery.search()
     }
-    private fun hostLabel(host: LanDiscovery.Host) = (if (selectedAddress == host.address) "✓  " else "") + host.name + if (host.standby) t(" · 待机", " · Rest mode") else t(" · 已开机", " · Ready")
+    private fun hostLabel(host: LanDiscovery.Host) = (if (selectedAddress == host.address) "✓  " else "") + host.name + if (host.standby) t(" · 待机", " · Rest mode") else if(host.ready) t(" · 已开机", " · Ready") else t(" · 状态未知", " · Status unknown")
     private fun renderHosts(hosts: List<LanDiscovery.Host>) {
         availableHosts = hosts.associateBy { it.address }
-        val signature = hosts.joinToString(";") { it.address + it.name + it.standby } + selectedAddress
+        val signature = hosts.joinToString(";") { it.address + it.name + it.standby + it.ready } + selectedAddress
         if (signature == lastDiscoverySignature) return
         lastDiscoverySignature = signature
         val missing = hostButtons.keys.filter { it !in availableHosts }

@@ -13,7 +13,7 @@ import java.util.concurrent.atomic.AtomicLong
 
 /** Bounded broadcast discovery; native construction and teardown share one owner thread. */
 class LanDiscovery(private val onHosts: (List<Host>) -> Unit, private val onError: () -> Unit) {
-    class Host(val name: String, val address: String, val standby: Boolean)
+    class Host(val name: String, val address: String, val standby: Boolean, val ready: Boolean = false)
     private val main = Handler(Looper.getMainLooper())
     private val apiLock = Any()
     private val worker = ScheduledThreadPoolExecutor(1).apply {
@@ -40,7 +40,7 @@ class LanDiscovery(private val onHosts: (List<Host>) -> Unit, private val onErro
             try {
                 service = DiscoveryService(DiscoveryServiceOptions(8uL, 3uL, 700uL, InetSocketAddress("255.255.255.255", 9302))) { hosts ->
                     val safe = hosts.filter { it.isPS5 && !it.hostAddr.isNullOrBlank() }.map {
-                        Host((it.hostName ?: "PS5").take(80), it.hostAddr!!, it.state == com.metallic.chiaki.lib.DiscoveryHost.State.STANDBY)
+                        Host((it.hostName ?: "PS5").take(80), it.hostAddr!!, it.state == com.metallic.chiaki.lib.DiscoveryHost.State.STANDBY, it.state == com.metallic.chiaki.lib.DiscoveryHost.State.READY)
                     }.distinctBy { it.address }
                     // Never join native discovery from its receiver callback.
                     enqueueIfCurrent(id) {
