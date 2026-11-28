@@ -56,6 +56,8 @@ Cancellation, backgrounding, terminal errors and destruction must invalidate pen
 
 Native callback threads only enqueue results. Stop, Surface teardown, join and free must run in the owning execution context, not on the UI thread or inside a callback being joined. The current audit focuses on late callbacks, executor rejection, cancellation of pending network work, and cross-instance storage updates; a passing focused test does not establish all lifecycle behavior.
 
+The Compose home owns a bounded passive discovery job only while foregrounded. `onPause` immediately closes that owner, cancels its queued callbacks and clears actual UI focus and action targets; `onResume` re-reads metadata and starts a fresh observation. A displayed discovery result ages to unknown after30 seconds instead of indefinitely implying that a previously seen console is still ready. None of these passive observations wake or start a stream.
+
 ### Input model
 
 - Android keycodes map to PS button positions; printed A/B labels may vary by device/firmware.

@@ -94,6 +94,15 @@ class ComposeShellChecks : Instrumentation() {
                     check(request?.invoke()==true,"primary focus request available")
                 }
                 ui { check(activity.focusedActionId.isNotEmpty(),"initial actual focus; window=${activity.hasWindowFocus()}, decor=${activity.window.decorView.hasFocus()}") }
+                ui { callActivityOnPause(activity) }
+                ui {
+                    check(!dialogFlag("foreground"),"pause revokes foreground state")
+                    val scanner=ComposeHomeActivity::class.java.getDeclaredField("activeDiscovery");scanner.isAccessible=true
+                    check(scanner.get(activity)==null,"pause releases passive discovery owner")
+                    check(activity.focusedActionId.isEmpty(),"pause drops old action target")
+                }
+                ui { callActivityOnResume(activity) }
+                ui { check(dialogFlag("foreground"),"resume restores foreground state");check(activity.focusedActionId=="homeConnect","resume focuses current home action") }
                 snapshot(if(language=="en") "ComposeHomeEn" else "ComposeHomeZh")
                 key(KeyEvent.KEYCODE_DPAD_RIGHT); key(KeyEvent.KEYCODE_BUTTON_A)
                 ui { check(activity.page == "settings", "D-pad and A enter settings; actual=${activity.page}, focus=${activity.focusedActionId}") }
@@ -123,7 +132,7 @@ class ComposeShellChecks : Instrumentation() {
                 hardwareKey(KeyEvent.KEYCODE_BUTTON_B)
                 ui { check(!dialogFlag("exitRequested")&&!activity.isFinishing,"B cancels exit") }
             }
-            result.putString("stream", "PASS: $checks bilingual Compose semantics checks. No network, console commands or credential reads. Physical gamepad navigation remains manual.\n")
+            result.putString("stream", "PASS: $checks bilingual Compose semantics checks. No stream, wake, login or credential output. Home may perform bounded passive LAN discovery. Physical gamepad navigation remains manual.\n")
         } catch (e: Throwable) { exit=1; result.putString("stream", "FAIL after $checks Compose checks: ${e.javaClass.simpleName}: ${e.message?.take(160)}\n") }
         finally {
             prefs.edit().putString("language",original["language"]).putString("picture",original["picture"]).putBoolean("streamStatsVisible",hud).commit()

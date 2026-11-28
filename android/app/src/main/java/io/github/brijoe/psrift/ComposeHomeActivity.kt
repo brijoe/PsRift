@@ -52,6 +52,7 @@ import io.github.brijoe.psrift.stream.ConsoleStore
 import io.github.brijoe.psrift.stream.PairingActivity
 import io.github.brijoe.psrift.stream.RealStreamActivity
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 /** Compose application shell. Native Surface/session lifecycle remains outside recomposition. */
 class ComposeHomeActivity : ComponentActivity() {
@@ -62,9 +63,12 @@ class ComposeHomeActivity : ComponentActivity() {
     var axisText by mutableStateOf("")
         private set
     private var refreshToken by mutableIntStateOf(0)
+    private var foreground by mutableStateOf(false)
+    private var activeDiscovery: LanDiscovery? = null
     private var exitRequested by mutableStateOf(false)
     private var forgetRequested by mutableStateOf(false)
     private var moveFocus: ((FocusDirection) -> Unit)? = null
+    private var clearUiFocus: (() -> Unit)? = null
     private var focusedAction: (() -> Unit)? = null
     var focusedActionId by mutableStateOf("")
         private set
@@ -104,9 +108,13 @@ class ComposeHomeActivity : ComponentActivity() {
         }
     }
     override fun onSaveInstanceState(outState: Bundle) { outState.putString("page", page); super.onSaveInstanceState(outState) }
-    override fun onResume() { super.onResume(); refreshToken++ }
-    override fun onPause() { focusedAction=null; focusedActionId=""; inputText = ""; axisText = ""; lastAxisAt = 0; super.onPause() }
-    override fun onDestroy() { moveFocus = null; super.onDestroy() }
+    override fun onResume() { super.onResume(); foreground=true; refreshToken++ }
+    override fun onPause() {
+        foreground=false;activeDiscovery?.close();activeDiscovery=null;clearUiFocus?.invoke()
+        focusedAction=null; focusedActionId=""; inputText = ""; axisText = ""; lastAxisAt = 0
+        super.onPause()
+    }
+    override fun onDestroy() { activeDiscovery?.close();activeDiscovery=null;moveFocus = null; super.onDestroy() }
     private fun navigate(target: String) { focusedAction=null; focusedActionId=""; page = target; inputText = ""; axisText = ""; lastAxisAt = 0 }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -163,7 +171,8 @@ class ComposeHomeActivity : ComponentActivity() {
         val inputModeManager = LocalInputModeManager.current
         DisposableEffect(focusManager,inputModeManager) {
             moveFocus = { inputModeManager.requestInputMode(InputMode.Keyboard); focusManager.moveFocus(it) }
-            onDispose { moveFocus = null }
+            clearUiFocus = { focusManager.clearFocus(force=true) }
+            onDispose { moveFocus = null;clearUiFocus=null }
         }
         Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xff123148), Color(0xff111f37), Color(0xff302347))))) {
             Column(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 14.dp)) {
@@ -230,11 +239,21 @@ class ComposeHomeActivity : ComponentActivity() {
         val consoleName=remember(revision) { if(paired) console.name else "PS5" }
         val address=remember(revision) { if(paired) console.host else "" }
         var availability by remember(revision) { mutableStateOf("checking") }
-        DisposableEffect(address,revision) {
-            val scanner=if(address.isNotBlank()) LanDiscovery({ hosts ->
+        var observedAt by remember(revision) { mutableLongStateOf(0L) }
+        LaunchedEffect(observedAt,foreground) {
+            if(observedAt>0&&foreground) {
+                delay(30000)
+                availability="unknown"
+            }
+        }
+        DisposableEffect(address,revision,foreground) {
+            availability=if(foreground)"checking" else "unknown"
+            val scanner=if(foreground&&address.isNotBlank()) LanDiscovery({ hosts ->
                 availability=hosts.firstOrNull { it.address==address }?.let { if(it.standby) "standby" else if(it.ready) "ready" else "unknown" } ?: "unknown"
+                observedAt=SystemClock.elapsedRealtime()
             }, { availability="unknown" }).also { it.search() } else null
-            onDispose { scanner?.close() }
+            activeDiscovery=scanner
+            onDispose { scanner?.close();if(activeDiscovery===scanner)activeDiscovery=null }
         }
         val inputModeManager=LocalInputModeManager.current
         LaunchedEffect(page,revision) { inputModeManager.requestInputMode(InputMode.Keyboard); homeConnectFocus.requestFocus() }

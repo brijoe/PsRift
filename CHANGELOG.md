@@ -7,7 +7,8 @@ This file separates development changes from verified outcomes. A version headin
 ### In development
 
 - Android Kotlin/Compose frameless console-stage home; controller inspection is nested in Settings. Vector D-pad/button-keycap hints respond to input mode and page actions.
-- Explicit keyboard/gamepad input-mode focus, stale action cleanup across page/visibility changes.
+- Explicit keyboard/gamepad input-mode focus, stale action cleanup across page/visibility changes. Home passive discovery stops immediately on pause; resumed home rechecks metadata and re-acquires focus. Observed console state expires after30 seconds.
+- RP6 Compose regression now covers86 bilingual checks, including pause/resume owner cleanup. Passive home discovery is explicitly distinguished from stream/wake requests in test output.
 - Dialog-local A/B handlers and explicit default-cancel focus, tested with actual window-dispatched injected keys. Touchscreen-to-gamepad return paths and focused-action hints are now covered.
 - Frameless staged loading screen with cancel, actual-frame readiness, bounded first-frame deadline and non-destructive stalled-frame notice. No timer pretends that video has appeared.
 - Discovery now keeps UNKNOWN separate from READY in the home and pairing lists. Login-PIN submission rearms the native connection watchdog; pre-frame B cancellation is covered without establishing a console connection.
