@@ -42,6 +42,7 @@ class NativeStreamEngine(private val listener: Listener) {
         var lastFrames = -1L
         var poll: ScheduledFuture<*>? = null
         var input = ControllerState()
+        val dpad = DpadState()
         var finger: UByte? = null
         var digitalLeftTrigger = false
         var digitalRightTrigger = false
@@ -166,14 +167,21 @@ class NativeStreamEngine(private val listener: Listener) {
         context.session.setSurface(surface?.takeIf { it.isValid })
     }
 
-    fun key(keyCode: Int, down: Boolean) = operate { context ->
+    fun key(keyCode: Int, down: Boolean) = keyFromDevice(keyCode, down, -1)
+
+    fun keyFromDevice(keyCode: Int, down: Boolean, deviceId: Int) = operate { context ->
         when (keyCode) {
             KeyEvent.KEYCODE_BUTTON_L2 -> context.digitalLeftTrigger = down
             KeyEvent.KEYCODE_BUTTON_R2 -> context.digitalRightTrigger = down
             else -> {
                 val mask = buttonMask(keyCode)
                 if (mask == 0U) return@operate
-                context.input.buttons = if (down) context.input.buttons or mask else context.input.buttons and mask.inv()
+                if ((mask and DpadState.MASK.toUInt()) != 0U) {
+                    context.dpad.key(deviceId, mask.toInt(), down)
+                    mergeDpad(context)
+                } else {
+                    context.input.buttons = if (down) context.input.buttons or mask else context.input.buttons and mask.inv()
+                }
             }
         }
         updateTriggers(context)
@@ -189,6 +197,22 @@ class NativeStreamEngine(private val listener: Listener) {
         context.analogRightTrigger = trigger(rt)
         updateTriggers(context)
         sendInput(context)
+    }
+
+    fun hatAxes(deviceId: Int, x: Float, y: Float) = operate { context ->
+        context.dpad.hat(deviceId, x, y)
+        mergeDpad(context)
+        sendInput(context)
+    }
+
+    fun removeInputDevice(deviceId: Int) = operate { context ->
+        context.dpad.removeDevice(deviceId)
+        mergeDpad(context)
+        sendInput(context)
+    }
+
+    private fun mergeDpad(context: Running) {
+        context.input.buttons = (context.input.buttons and DpadState.MASK.toUInt().inv()) or context.dpad.buttons().toUInt()
     }
 
     fun neutralize() = operate { context ->
@@ -288,6 +312,7 @@ class NativeStreamEngine(private val listener: Listener) {
 
     private fun clearInput(context: Running) {
         context.input = ControllerState()
+        context.dpad.clear()
         context.finger = null
         context.digitalLeftTrigger = false
         context.digitalRightTrigger = false

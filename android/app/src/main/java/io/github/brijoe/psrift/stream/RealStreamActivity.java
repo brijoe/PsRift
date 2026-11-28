@@ -136,7 +136,7 @@ public final class RealStreamActivity extends Activity implements SurfaceHolder.
             ||key>=KeyEvent.KEYCODE_DPAD_UP&&key<=KeyEvent.KEYCODE_DPAD_RIGHT||key==KeyEvent.KEYCODE_MENU;
         if(!gameKey)return super.dispatchKeyEvent(e);
         if(key==KeyEvent.KEYCODE_BUTTON_MODE){if(e.getAction()==KeyEvent.ACTION_UP)openMenu();return true;}
-        if(engine!=null&&!closing){if(inputGate.allowsGameplay())engine.key(key,e.getAction()==KeyEvent.ACTION_DOWN);return true;}
+        if(engine!=null&&!closing){if(inputGate.allowsGameplay())engine.keyFromDevice(key,e.getAction()==KeyEvent.ACTION_DOWN,e.getDeviceId());return true;}
         return super.dispatchKeyEvent(e);
     }
     private boolean hasAnalogTrigger(InputDevice d, boolean left) {
@@ -148,10 +148,15 @@ public final class RealStreamActivity extends Activity implements SurfaceHolder.
         if(range==null)return 0;
         return Math.max(0,Math.min(1,(e.getAxisValue(axis)-range.getMin())/Math.max(.001f,range.getRange())));
     }
-    @Override public boolean onGenericMotionEvent(MotionEvent e) {
-        if(engine!=null&&!closing&&inputGate.allowsGameplay()&&(e.getSource()&InputDevice.SOURCE_JOYSTICK)==InputDevice.SOURCE_JOYSTICK){
-            engine.axes(e.getAxisValue(MotionEvent.AXIS_X),e.getAxisValue(MotionEvent.AXIS_Y),e.getAxisValue(MotionEvent.AXIS_Z),e.getAxisValue(MotionEvent.AXIS_RZ),Math.max(trigger(e,MotionEvent.AXIS_LTRIGGER),trigger(e,MotionEvent.AXIS_BRAKE)),Math.max(trigger(e,MotionEvent.AXIS_RTRIGGER),trigger(e,MotionEvent.AXIS_GAS)));return true;
-        }return super.onGenericMotionEvent(e);
+    @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        boolean joystick=(e.getSource()&InputDevice.SOURCE_JOYSTICK)==InputDevice.SOURCE_JOYSTICK;
+        if(!joystick||menuOpen||pinOpen||restConfirmOpen)return super.dispatchGenericMotionEvent(e);
+        if(engine==null||closing||!inputGate.allowsGameplay())return true;
+        if(e.getActionMasked()==MotionEvent.ACTION_MOVE){
+            engine.hatAxes(e.getDeviceId(),e.getAxisValue(MotionEvent.AXIS_HAT_X),e.getAxisValue(MotionEvent.AXIS_HAT_Y));
+            engine.axes(e.getAxisValue(MotionEvent.AXIS_X),e.getAxisValue(MotionEvent.AXIS_Y),e.getAxisValue(MotionEvent.AXIS_Z),e.getAxisValue(MotionEvent.AXIS_RZ),Math.max(trigger(e,MotionEvent.AXIS_LTRIGGER),trigger(e,MotionEvent.AXIS_BRAKE)),Math.max(trigger(e,MotionEvent.AXIS_RTRIGGER),trigger(e,MotionEvent.AXIS_GAS)));
+        }else if(e.getActionMasked()==MotionEvent.ACTION_CANCEL)engine.neutralize();
+        return true;
     }
     @Override public void onBackPressed(){openMenu();}
     @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);inputGate.setFocused(focus);if(!focus&&engine!=null){selectHeld=false;optionsHeld=false;engine.neutralize();}}
