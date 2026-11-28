@@ -9,7 +9,7 @@ import sys
 
 p=argparse.ArgumentParser()
 p.add_argument('--serial',required=True)
-p.add_argument('--runner',required=True,choices=['ComposeShellChecks','BackendSafetyChecks','NativeBackendChecks','BrowserReturnChecks','PairingUiChecks','LanDiscoveryChecks'])
+p.add_argument('--runner',required=True,choices=['ComposeShellChecks','BackendSafetyChecks','NativeBackendChecks','BrowserReturnChecks','PairingUiChecks','LanDiscoveryChecks','StreamOverlayChecks'])
 p.add_argument('--aapt2')
 a=p.parse_args()
 root=Path(__file__).resolve().parents[1]

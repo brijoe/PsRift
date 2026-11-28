@@ -1,6 +1,8 @@
 # PsRift 0.3.0-preview.1
 
-**Development preview / 开发预览，不是稳定版本。**
+**Historical candidate notes / 历史候选版说明，不是稳定版本。**
+
+Publication is paused at the user's request. This file describes the earlier candidate draft, not the current working build. Current UI/loading test evidence is maintained in [Testing](Testing.md) and [Changelog](../CHANGELOG.md). No Release edit/upload/publish operation should be inferred from local source updates.
 
 ## Android
 
@@ -27,7 +29,7 @@ A native Qt6/QML + SDL2 launcher preview is included in source. It starts a sepa
 
 The 180s passive scene sample showed around60fps on many observations and about8ms mean decode time, but packet-loss bursts and frame-gap peaks remain. The scene was uncontrolled and almost static (very low actual bitrate); this is **not a stable-playability certification** or proof of high-motion gaming performance. Connection RTT is not end-to-end input latency. Audible audio quality, full physical inputs, thermal endurance and WAN streaming remain unverified.
 
-RP6 became unavailable during the final strengthened navigation/stream-overlay regression install. Those added checks compiled but are not marked passed; the exact final overlay code requires further device confirmation. Older UI-only test counts do not certify the new Compose launcher.
+RP6 temporarily went offline during regression, then recovered. The final native stream overlays passed 36 bilingual presentation checks (no console connection or commands). Physical controls remain manual acceptance; older UI-only test counts do not certify the new Compose launcher.
 
 ## Artifact and source information
 

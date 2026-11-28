@@ -48,6 +48,12 @@ class ComposeShellChecks : Instrumentation() {
         }
     }
     private fun key(code: Int) { ui { activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code)); activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code)) } }
+    private fun snapshot(name: String) { ui {
+        val view=activity.window.decorView
+        val image=android.graphics.Bitmap.createBitmap(view.width,view.height,android.graphics.Bitmap.Config.ARGB_8888)
+        try { view.draw(android.graphics.Canvas(image)); java.io.FileOutputStream(java.io.File(activity.filesDir,name+".png")).use { image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it) } }
+        finally { image.recycle() }
+    } }
     override fun onStart() {
         val prefs = targetContext.getSharedPreferences("psRiftPreferences",0)
         val original = mapOf("language" to prefs.getString("language","system"), "picture" to prefs.getString("picture","BALANCED"))
@@ -60,17 +66,26 @@ class ComposeShellChecks : Instrumentation() {
                 prefs.edit().putString("language",language).commit()
                 activity = startActivitySync(Intent().setClassName(targetContext.packageName,ComposeHomeActivity::class.java.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as ComposeHomeActivity
                 launched = true; waitForIdleSync(); Thread.sleep(500)
-                ui { check(activity.page == "home", "home launched"); check(nodes().any { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("homeConnect") == true }, "real connect affordance exists") }
-                key(KeyEvent.KEYCODE_DPAD_RIGHT); key(KeyEvent.KEYCODE_DPAD_DOWN); key(KeyEvent.KEYCODE_BUTTON_A)
-                ui { check(activity.page == "settings", "D-pad and A enter settings") }
+                ui {
+                    check(activity.page == "home", "home launched")
+                    val primary=nodes().firstOrNull { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("homeConnect") == true }
+                    check(primary!=null,"real connect affordance exists")
+                    val request=primary!!.config.getOrNull(SemanticsActions.RequestFocus)?.action
+                    check(request?.invoke()==true,"primary focus request available")
+                }
+                ui { check(activity.focusedActionId.isNotEmpty(),"initial actual focus; window=${activity.hasWindowFocus()}, decor=${activity.window.decorView.hasFocus()}") }
+                snapshot(if(language=="en") "ComposeHomeEn" else "ComposeHomeZh")
+                key(KeyEvent.KEYCODE_DPAD_RIGHT); key(KeyEvent.KEYCODE_BUTTON_A)
+                ui { check(activity.page == "settings", "D-pad and A enter settings; actual=${activity.page}, focus=${activity.focusedActionId}") }
                 key(KeyEvent.KEYCODE_BUTTON_B)
                 action("homeSettings"); ui { check(activity.page == "settings", "settings page") }
+                snapshot(if(language=="en") "ComposeSettingsEn" else "ComposeSettingsZh")
                 action("picture-SMOOTH"); check(prefs.getString("picture","") == "SMOOTH", "picture saved")
                 action("picture-BALANCED"); action("statsDefault"); check(prefs.getBoolean("streamStatsVisible",false) != hud, "HUD preference toggled")
                 action("statsDefault")
                 action("settingsAbout"); ui { check(activity.page == "about", "about page") }
                 key(KeyEvent.KEYCODE_BUTTON_B); ui { check(activity.page == "home", "B returns home") }
-                action("homeControls"); key(KeyEvent.KEYCODE_BUTTON_X)
+                action("homeSettings"); action("settingsControls"); key(KeyEvent.KEYCODE_BUTTON_X)
                 ui { check(activity.inputText.contains("KEYCODE_BUTTON_X"), "input readout") }
                 key(KeyEvent.KEYCODE_BUTTON_B); ui { check(activity.page == "home", "controls returns home") }
             }

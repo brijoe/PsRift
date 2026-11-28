@@ -6,7 +6,9 @@ This file separates development changes from verified outcomes. A version headin
 
 ### In development
 
-- Android Kotlin/Compose launcher for handheld-first home, preferences, controls inspection and Chinese/English navigation.
+- Android Kotlin/Compose frameless console-stage home; controller inspection is nested in Settings. Vector D-pad/button-keycap hints respond to input mode and page actions.
+- Explicit keyboard/gamepad input-mode focus, stale action cleanup across page/visibility changes.
+- Frameless staged loading screen with cancel, actual-frame readiness, bounded first-frame deadline and non-destructive stalled-frame notice. No timer pretends that video has appeared.
 - Native real-session Surface presentation with local menus, explicit rest confirmation, aspect-fit handling and input-overlay isolation.
 - Native-statistics telemetry HUD and stale-aware sampling model; RTT is labelled as connection RTT, not end-to-end input latency.
 - Session/cancellation/storage audit, including late callbacks, disposed executors, network cancellation and encrypted-record consistency.
@@ -17,8 +19,10 @@ This file separates development changes from verified outcomes. A version headin
 
 - In the preceding Android development sequence, the user confirmed actual PS5 picture and LAN rest-mode wake on Retroid Pocket 6 / Android 13.
 - Audio and the complete physical-controller behavior have not been user-accepted. Prior focused tests and injected key events are not a substitute.
-- Android candidate built/installed on RP6; 46 bilingual Compose semantics and 14 isolated safety checks passed. Passive live video samples (60s / 180s) are documented in [Performance report](docs/PerformanceReport.md); loss and frame-gap spikes remain. No stable-playability, physical-key or audible-quality certification is made.
-- RP6 went offline during the final overlay-test install, so newer strengthened navigation/overlay checks remain pending rather than falsely passed.
+- Android candidate built/installed on RP6; 56 bilingual Compose semantics, 44 loading/overlay presentation and 14 isolated safety checks passed. Passive live video samples (60s / 180s) are documented in [Performance report](docs/PerformanceReport.md); loss and frame-gap spikes remain. No stable-playability, physical-key or audible-quality certification is made.
+- After reconnecting RP6, the revised console-stage home passed 56 bilingual Compose checks (including D-pad/A focus paths), and frameless loading/stream overlays passed 44 bilingual presentation checks. VideoReadiness18 and StreamProfile15 pure-Java checks passed. These injected/synthetic checks do not certify full physical input.
+- Requested profiles now share a single configuration source: 720p/10 Mbps, 1080p/15 Mbps, 1080p/25 Mbps, all targeting60fps. UI explicitly distinguishes requested bitrate from measured throughput.
+- Version publication is paused at the user's request; source updates and device tests continue, with the existing Release draft kept unpublished.
 - No SteamOS/x86-64 handheld or Gaming Mode result is established. Host compilation or headless startup, if completed, must identify its architecture and remain separately labelled.
 - Compose UI/Foundation `1.13.0-beta01` and Material 3 `1.5.0-beta01` are pre-release dependencies. This preview is not a stable/store-certified product.
 - Native ARM64 backend remains the pinned, hash-verified Momiji v1.1.4 release artifact; it was not native-source-built on the ARM64 proot host. Corresponding source and notices must accompany distribution.

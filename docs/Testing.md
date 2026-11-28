@@ -10,12 +10,14 @@ A runnable binary, an accepted handshake, a rendered frame, audible sound and wo
 | LAN wake | User confirmed rest-mode wake/remote use in the development sequence | PSN/WAN wake, fully powered-off console wake, all router/firmware combinations |
 | Physical controls | HAT capability was observed; D-pad key/HAT merging and input gating have focused tests | User confirmation of the complete physical D-pad/stick/trigger/touchpad path and final subjective feel |
 | Audio | Native audio output path is integrated | User-confirmed real audio quality/routing and long-duration synchronization |
-| Android UI | Current candidate passed 46 bilingual Compose semantics checks and 14 isolated backend safety checks on RP6. Earlier Views94/browser19/JNI12 counts remain separate historical evidence | The strengthened D-pad/A navigation test and newly added stream-overlay presentation runner still need a completed device run; RP6 went offline before the final install |
+| Android UI | RP6: current frameless console stage passed 56 bilingual Compose checks including explicit focus/D-pad/A navigation; stream loading and overlays passed 44 bilingual presentation checks; isolated backend safety14 and browser-return19 also passed | Injected events and synthetic first-frame callbacks are not physical controller or live streaming proof; audible quality, full physical input and newest live first-frame timeout flow still require device acceptance |
 | Core policies | Pure-Java/JavaScript tests cover state, cancellation, input merging and parsing | Every native race, JNI memory lifetime, device-specific behavior or a formal security audit |
 | SteamOS frontend | Qt/C++ build succeeded on ARM64 Ubuntu proot, CTest passed, and QML loaded using software/offscreen interpreter smoke mode | No SteamOS/x86-64 handheld run, Gaming Mode test or live PS5 session has been confirmed |
 | Telemetry/performance | 60-second and 180-second passive live runs rendered real video. [Performance report](PerformanceReport.md) and [sanitized raw sample](evidence/RP6PassiveStream180.json) record measurements and failures | High-motion bitrate, thermal endurance, audible quality and input latency are unverified; observed loss/frame-gap spikes prevent a stable-playability certification |
 
-A user-confirmed earlier video/wake result remains valuable, but does not automatically pass a new release after UI, compiler, threading or lifecycle changes.
+A user-confirmed earlier video/wake result remains valuable, but does not automatically pass a new build after UI, compiler, threading or lifecycle changes.
+
+Latest frameless-loading build: a 30-second passive real session received its first actual-frame indication about12 seconds after launch, remained non-terminal, then disconnected without requesting console rest. Its all-poll summary covered20.5 seconds: mean released-frame fps53.6, actual bitrate4.71 Mbps, mean interval loss1.744% / peak15.770%, decode mean6.94ms / peak29.32ms, peak frame gap300.5ms. This confirms loading-to-real-video integration, **not stable playability**. Scene was uncontrolled, no gameplay input was sent. Version publication is paused; only code and device validation continue.
 
 ## Local deterministic checks
 

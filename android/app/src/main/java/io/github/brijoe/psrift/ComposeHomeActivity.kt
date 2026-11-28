@@ -31,9 +31,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -42,6 +45,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.brijoe.psrift.stream.StreamProfile
+import io.github.brijoe.psrift.stream.LanDiscovery
 import io.github.brijoe.psrift.stream.ConsoleStore
 import io.github.brijoe.psrift.stream.PairingActivity
 import io.github.brijoe.psrift.stream.RealStreamActivity
@@ -59,6 +64,13 @@ class ComposeHomeActivity : ComponentActivity() {
     private var exitRequested by mutableStateOf(false)
     private var forgetRequested by mutableStateOf(false)
     private var moveFocus: ((FocusDirection) -> Unit)? = null
+    private var focusedAction: (() -> Unit)? = null
+    var focusedActionId: String = ""
+        private set
+    private val homeSettingsFocus = FocusRequester()
+    private val homeConnectFocus = FocusRequester()
+    private var hintInput by mutableStateOf("gamepad")
+    private var homePaired by mutableStateOf(false)
     private var lastAxisAt = 0L
     private val prefs get() = getSharedPreferences("psRiftPreferences", MODE_PRIVATE)
     private val zh get() = resources.configuration.locales[0].language == "zh"
@@ -92,20 +104,39 @@ class ComposeHomeActivity : ComponentActivity() {
     }
     override fun onSaveInstanceState(outState: Bundle) { outState.putString("page", page); super.onSaveInstanceState(outState) }
     override fun onResume() { super.onResume(); refreshToken++ }
-    override fun onPause() { inputText = ""; axisText = ""; lastAxisAt = 0; super.onPause() }
+    override fun onPause() { focusedAction=null; focusedActionId=""; inputText = ""; axisText = ""; lastAxisAt = 0; super.onPause() }
     override fun onDestroy() { moveFocus = null; super.onDestroy() }
-    private fun navigate(target: String) { page = target; inputText = ""; axisText = ""; lastAxisAt = 0 }
+    private fun navigate(target: String) { focusedAction=null; focusedActionId=""; page = target; inputText = ""; axisText = ""; lastAxisAt = 0 }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val code = event.keyCode
+        if (code != KeyEvent.KEYCODE_HOME && code != KeyEvent.KEYCODE_POWER && code != KeyEvent.KEYCODE_VOLUME_UP && code != KeyEvent.KEYCODE_VOLUME_DOWN) {
+            hintInput = if (code in KeyEvent.KEYCODE_BUTTON_A..KeyEvent.KEYCODE_BUTTON_MODE || event.source and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD || event.source and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK || event.source and InputDevice.SOURCE_DPAD == InputDevice.SOURCE_DPAD) "gamepad" else "keyboard"
+        }
         if (code == KeyEvent.KEYCODE_HOME || code == KeyEvent.KEYCODE_POWER) return super.dispatchKeyEvent(event)
         if (page == "controls") inputText = "${KeyEvent.keyCodeToString(code)} · ${if(event.action == KeyEvent.ACTION_DOWN) t("按下", "DOWN") else t("松开", "UP")} · ${event.repeatCount}"
+        if (code == KeyEvent.KEYCODE_ESCAPE && event.action == KeyEvent.ACTION_UP) { onBackPressedDispatcher.onBackPressed(); return true }
         if (code == KeyEvent.KEYCODE_BUTTON_B) { if (event.action == KeyEvent.ACTION_UP) onBackPressedDispatcher.onBackPressed(); return true }
-        if (code == KeyEvent.KEYCODE_BUTTON_A) return super.dispatchKeyEvent(KeyEvent(event.downTime, event.eventTime, event.action, KeyEvent.KEYCODE_DPAD_CENTER, event.repeatCount, event.metaState, event.deviceId, event.scanCode, event.flags, event.source))
+        if (code == KeyEvent.KEYCODE_BUTTON_A && !exitRequested && !forgetRequested) {
+            if (event.action == KeyEvent.ACTION_UP) focusedAction?.invoke()
+            return true
+        }
+        val direction = when(code) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> FocusDirection.Left
+            KeyEvent.KEYCODE_DPAD_RIGHT -> FocusDirection.Right
+            KeyEvent.KEYCODE_DPAD_UP -> FocusDirection.Up
+            KeyEvent.KEYCODE_DPAD_DOWN -> FocusDirection.Down
+            else -> null
+        }
+        if(direction != null && !exitRequested && !forgetRequested) {
+            if(event.action == KeyEvent.ACTION_DOWN) moveFocus?.invoke(direction)
+            return true
+        }
         return super.dispatchKeyEvent(event)
     }
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         if ((event.source and InputDevice.SOURCE_JOYSTICK) != InputDevice.SOURCE_JOYSTICK || event.action != MotionEvent.ACTION_MOVE) return super.dispatchGenericMotionEvent(event)
+        hintInput="gamepad"
         if (page == "controls") {
             axisText = listOf(MotionEvent.AXIS_X, MotionEvent.AXIS_Y, MotionEvent.AXIS_Z, MotionEvent.AXIS_RZ, MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_RTRIGGER, MotionEvent.AXIS_BRAKE, MotionEvent.AXIS_GAS, MotionEvent.AXIS_HAT_X, MotionEvent.AXIS_HAT_Y)
                 .joinToString("   ") { "${MotionEvent.axisToString(it).removePrefix("AXIS_")} ${String.format(Locale.ROOT, "%+.2f", event.getAxisValue(it))}" }
@@ -121,9 +152,18 @@ class ComposeHomeActivity : ComponentActivity() {
         return true
     }
 
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if(event.actionMasked==MotionEvent.ACTION_DOWN)hintInput="touch"
+        return super.dispatchTouchEvent(event)
+    }
+
     @Composable private fun App() {
         val focusManager = LocalFocusManager.current
-        DisposableEffect(focusManager) { moveFocus = { focusManager.moveFocus(it) }; onDispose { moveFocus = null } }
+        val inputModeManager = LocalInputModeManager.current
+        DisposableEffect(focusManager,inputModeManager) {
+            moveFocus = { inputModeManager.requestInputMode(InputMode.Keyboard); focusManager.moveFocus(it) }
+            onDispose { moveFocus = null }
+        }
         Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xff123148), Color(0xff111f37), Color(0xff302347))))) {
             Column(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 14.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -131,7 +171,9 @@ class ComposeHomeActivity : ComponentActivity() {
                     Text("PsRift", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.weight(1f))
                     Text(t("局域网串流", "LAN streaming"), color = Color(0xffadc7de), fontSize = 12.sp)
-                    if (page != "home") { Spacer(Modifier.width(18.dp)); TextButton(onClick = { navigate("home") }) { Text(t("返回", "Back")) } }
+                    Spacer(Modifier.width(18.dp))
+                    if (page == "home") Action(t("设置", "Settings"),"homeSettings",Modifier.focusRequester(homeSettingsFocus).focusProperties { left=homeConnectFocus; down=homeConnectFocus }) { navigate("settings") }
+                    else Action(t("返回", "Back"),"headerBack") { navigate("home") }
                 }
                 HorizontalDivider(Modifier.padding(top = 8.dp), color = Color.White.copy(alpha = .10f))
                 Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -142,19 +184,27 @@ class ComposeHomeActivity : ComponentActivity() {
                         else -> Home()
                     }
                 }
-                Text(t("方向键 / 左摇杆 导航     A 确认     B 返回", "D-pad / left stick Navigate     A Select     B Back"), fontSize = 11.sp, color = Color(0xff9fb5cd))
+                val confirming=exitRequested||forgetRequested
+                val currentConfirm=if(confirming)t("确认", "Confirm") else if(focusedActionId=="homeSettings")t("设置", "Settings") else if(page=="home")if(homePaired)t("连接", "Connect") else t("添加", "Add") else t("选择", "Select")
+                ControllerHints(currentConfirm,if(confirming)t("取消", "Cancel") else if(page=="home")t("退出", "Exit") else t("返回", "Back"),hintInput=="keyboard",hintInput!="touch",zh)
             }
         }
         val exitCancel=remember { FocusRequester() }
         LaunchedEffect(exitRequested) { if(exitRequested) exitCancel.requestFocus() }
-        if(exitRequested) AlertDialog(onDismissRequest={exitRequested=false}, title={Text(t("退出 PsRift？", "Close PsRift?"))}, text={Text(t("不会让 PS5 待机。", "Your PS5 will stay on."))}, confirmButton={TextButton(onClick={exitRequested=false;finish()}){Text(t("退出", "Close"))}}, dismissButton={TextButton(modifier=Modifier.focusRequester(exitCancel),onClick={exitRequested=false}){Text(t("取消", "Cancel"))}})
+        if(exitRequested) AlertDialog(onDismissRequest={exitRequested=false}, title={Text(t("退出 PsRift？", "Close PsRift?"))}, text={Text(t("不会让 PS5 待机。", "Your PS5 will stay on."))}, confirmButton={Action(t("退出", "Close"),"exitConfirm"){exitRequested=false;finish()}}, dismissButton={Action(t("取消", "Cancel"),"exitCancel",Modifier.focusRequester(exitCancel)){exitRequested=false}})
     }
     @Composable private fun Glass(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
         Column(modifier.clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(listOf(Color(0x414c769c), Color(0x373c466c)))).border(1.dp, Color(0x55c8e3fc), RoundedCornerShape(24.dp)).padding(22.dp), content=content)
     }
     @Composable private fun Action(label: String, id: String, modifier: Modifier = Modifier, primary: Boolean = false, onClick: () -> Unit) {
         var focused by remember { mutableStateOf(false) }
-        Button(onClick=onClick, modifier=modifier.heightIn(min=52.dp).onFocusChanged { focused=it.isFocused }.semantics { contentDescription=id },
+        val latestClick by rememberUpdatedState(onClick)
+        DisposableEffect(id) { onDispose { if(focusedActionId==id) { focusedAction=null; focusedActionId="" } } }
+        Button(onClick=onClick, modifier=modifier.heightIn(min=48.dp).onFocusChanged {
+            focused=it.isFocused
+            if(it.isFocused) { focusedAction={ latestClick() }; focusedActionId=id }
+            else if(focusedActionId==id) { focusedAction=null; focusedActionId="" }
+        }.semantics { contentDescription=id },
             shape=RoundedCornerShape(16.dp),
             border=BorderStroke(if(focused) 2.dp else 1.dp, if(focused) Color.White else Color.White.copy(alpha=.18f)),
             colors=ButtonDefaults.buttonColors(containerColor=if(primary) Color(0xffc3e4ff) else if(focused) Color(0xff41627c) else Color(0x553b526e), contentColor=if(primary) Color(0xff112239) else Color(0xffeef5ff))) {
@@ -165,28 +215,40 @@ class ComposeHomeActivity : ComponentActivity() {
         val revision=refreshToken
         val console=remember(revision) { ConsoleStore(this) }
         val paired=remember(revision) { console.isPaired }
+        LaunchedEffect(paired) { homePaired=paired }
         val consoleName=remember(revision) { if(paired) console.name else "PS5" }
-        val primary=remember { FocusRequester() }
-        LaunchedEffect(page,revision) { primary.requestFocus() }
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical=22.dp)) {
-            Text(t("随时继续。", "Pick up where you left off."), fontSize=30.sp, fontWeight=FontWeight.Medium)
-            Spacer(Modifier.height(20.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(18.dp)) {
-                Glass(Modifier.weight(1.55f)) {
-                    Text(if(paired) t("已配对 · 支持待机唤醒", "Paired · Wake from rest mode") else t("添加你的主机", "Add your console"), fontSize=12.sp,color=Color(0xffbbd5ef))
-                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                        Text(consoleName,Modifier.weight(1f),fontSize=30.sp,fontWeight=FontWeight.SemiBold,maxLines=2)
-                        androidx.compose.foundation.Image(painterResource(R.drawable.psrift_mark),null,Modifier.size(62.dp))
-                    }
-                    Action(if(paired)t("连接 PS5  ↗", "Connect to PS5  ↗") else t("配对 PS5  ↗", "Pair PS5  ↗"),"homeConnect",Modifier.fillMaxWidth().focusRequester(primary),true) {
-                        startActivity(Intent(this@ComposeHomeActivity,if(paired)RealStreamActivity::class.java else PairingActivity::class.java))
-                    }
+        val address=remember(revision) { if(paired) console.host else "" }
+        var availability by remember(revision) { mutableStateOf("checking") }
+        DisposableEffect(address,revision) {
+            val scanner=if(address.isNotBlank()) LanDiscovery({ hosts ->
+                availability=hosts.firstOrNull { it.address==address }?.let { if(it.standby) "standby" else "ready" } ?: "unknown"
+            }, { availability="unknown" }).also { it.search() } else null
+            onDispose { scanner?.close() }
+        }
+        val inputModeManager=LocalInputModeManager.current
+        LaunchedEffect(page,revision) { inputModeManager.requestInputMode(InputMode.Keyboard); homeConnectFocus.requestFocus() }
+        val hint=when {
+            !paired -> t("自动搜索并添加 PS5", "Find and add your PS5")
+            availability=="ready" -> t("已开机 · 局域网", "Ready · Local network")
+            availability=="standby" -> t("待机 · 可尝试唤醒", "Rest mode · Wake available")
+            availability=="checking" -> t("正在检查主机…", "Checking console…")
+            else -> t("状态未知 · 可尝试连接", "Status unknown · Try connecting")
+        }
+        val picture=prefs.getString("picture","BALANCED")
+        val profile=StreamProfile.fromPreference(picture).detail(zh)
+        Row(Modifier.fillMaxSize().padding(start=34.dp,end=10.dp,top=16.dp,bottom=14.dp),verticalAlignment=Alignment.CenterVertically) {
+            Column(Modifier.weight(1.15f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                Text(t("你的 PLAYSTATION", "YOUR PLAYSTATION"),fontSize=11.sp,letterSpacing=2.sp,color=Color(0xff91b8d7))
+                Text(consoleName,fontSize=40.sp,fontWeight=FontWeight.SemiBold,maxLines=2,color=Color(0xffedf6ff))
+                Text(hint,fontSize=13.sp,color=Color(0xffafcbe0))
+                Spacer(Modifier.height(12.dp))
+                Action(if(!paired)t("添加 PS5  ↗", "Add PS5  ↗") else if(availability=="standby")t("唤醒并连接  ↗", "Wake & connect  ↗") else t("连接 PS5  ↗", "Connect to PS5  ↗"),"homeConnect",
+                    Modifier.widthIn(min=220.dp,max=340.dp).fillMaxWidth().focusRequester(homeConnectFocus).focusProperties { right=homeSettingsFocus; up=homeSettingsFocus },true) {
+                    startActivity(Intent(this@ComposeHomeActivity,if(paired)RealStreamActivity::class.java else PairingActivity::class.java))
                 }
-                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-                    Action(t("按键与摇杆", "Controls"),"homeControls",Modifier.fillMaxWidth().height(82.dp)){navigate("controls")}
-                    Action(t("设置", "Settings"),"homeSettings",Modifier.fillMaxWidth().height(82.dp)){navigate("settings")}
-                }
+                if(paired) Text(profile,fontSize=12.sp,color=Color(0xff89a8c2))
             }
+            ConsoleStage(Modifier.weight(1f).fillMaxHeight().padding(start=18.dp))
         }
     }
     @Composable private fun Settings() {
@@ -205,15 +267,19 @@ class ComposeHomeActivity : ComponentActivity() {
             }
             Text(t("画质 · 下次连接生效", "Picture · Applies next connection"),fontSize=13.sp,color=Color(0xffbbd5ef))
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                for((value,label) in listOf("SMOOTH" to t("流畅 720p", "Smooth 720p"),"BALANCED" to t("均衡 1080p", "Balanced 1080p"),"SHARP" to t("清晰 1080p", "Sharp 1080p"))) {
-                    Action(label,"picture-$value",primary=picture==value){picture=value;prefs.edit().putString("picture",value).apply()}
+                for(profile in StreamProfile.values()) {
+                    val value=profile.name
+                    Action(profile.label(zh),"picture-$value",primary=picture==value){picture=value;prefs.edit().putString("picture",value).apply()}
                 }
             }
+            Text(StreamProfile.fromPreference(picture).detail(zh),fontSize=13.sp,color=Color(0xffc3e4ff))
+            Text(t("目标不是实测值。高码率可减少复杂画面的压缩痕迹，但更依赖稳定网络。", "Requested settings, not measured results. Higher bitrate may reduce compression artifacts but needs a stable network."),fontSize=12.sp,color=Color(0xffa9bed3))
             Action(t("实时状态面板：", "Stream stats: ")+if(hud)t("显示", "Shown") else t("隐藏", "Hidden"),"statsDefault") {
                 hud=!hud;prefs.edit().putBoolean("streamStatsVisible",hud).apply()
             }
             Text(t("包含实际码率、渲染帧率、连接 RTT、丢包与解码耗时。", "Actual bitrate, rendered fps, connection RTT, loss and decoding time."),fontSize=12.sp,color=Color(0xffa9bed3))
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                Action(t("控制器", "Controller"),"settingsControls"){navigate("controls")}
                 Action(t("主机与配对", "Console & pairing"),"settingsPair"){startActivity(Intent(this@ComposeHomeActivity,PairingActivity::class.java))}
                 Action(t("关于与许可", "About & licenses"),"settingsAbout"){navigate("about")}
                 Action(t("忘记主机", "Forget console"),"settingsForget"){forgetRequested=true}
@@ -221,7 +287,7 @@ class ComposeHomeActivity : ComponentActivity() {
         }
         val forgetCancel=remember { FocusRequester() }
         LaunchedEffect(forgetRequested) { if(forgetRequested) forgetCancel.requestFocus() }
-        if(forgetRequested) AlertDialog(onDismissRequest={forgetRequested=false},title={Text(t("忘记这台主机？", "Forget this console?"))},text={Text(t("只删除本机保存的配对信息，不会更改 PS5；下次需重新配对。", "Removes pairing data on this handheld only. Your PS5 is unchanged. Pair again to reconnect."))},confirmButton={TextButton(onClick={ConsoleStore(this).clear();forgetRequested=false;refreshToken++}){Text(t("忘记", "Forget"))}},dismissButton={TextButton(modifier=Modifier.focusRequester(forgetCancel),onClick={forgetRequested=false}){Text(t("取消", "Cancel"))}})
+        if(forgetRequested) AlertDialog(onDismissRequest={forgetRequested=false},title={Text(t("忘记这台主机？", "Forget this console?"))},text={Text(t("只删除本机保存的配对信息，不会更改 PS5；下次需重新配对。", "Removes pairing data on this handheld only. Your PS5 is unchanged. Pair again to reconnect."))},confirmButton={Action(t("忘记", "Forget"),"forgetConfirm"){ConsoleStore(this).clear();forgetRequested=false;refreshToken++}},dismissButton={TextButton(modifier=Modifier.focusRequester(forgetCancel),onClick={forgetRequested=false}){Text(t("取消", "Cancel"))}})
     }
     @Composable private fun Controls() {
         val devices=remember(refreshToken) { InputDevice.getDeviceIds().asList().mapNotNull { InputDevice.getDevice(it) }.filter { it.sources and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD || it.sources and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK }.joinToString("\n"){it.name} }
