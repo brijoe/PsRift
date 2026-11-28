@@ -10,6 +10,10 @@ A handheld-first PS5 streaming client for Android and SteamOS, focused on intuit
 
 构建与测试说明见 [Android 模块](android/README.md)。这是可安装的 UI 测试版，不提供 PSN 登录、主机配对、视频解码或 PS5 输入发送。
 
+玻璃风格原生版已完成 94 项真机 instrumentation 检查（程序注入按键，不等于实体手柄实测）。[中文原生首页](docs/images/PsRiftGlassChinese.png) · [English native home](docs/images/PsRiftGlassEnglish.png) · [图标](design/PsRiftIcon.png)
+
+![PsRift native Android preview](docs/images/PsRiftGlassChinese.png)
+
 
 ## Source & validation
 

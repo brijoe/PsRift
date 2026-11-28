@@ -455,7 +455,7 @@ public final class MainActivity extends Activity {
                 }
                 return true;
             }
-            return false;
+            return navigateDpad(event, dialog.getCurrentFocus());
         });
         activeDialog = dialog;
         dialog.show();
@@ -663,7 +663,24 @@ public final class MainActivity extends Activity {
             if (!down) showQuickPanel();
             return true;
         }
+        if (navigateDpad(event, getCurrentFocus())) return true;
         return super.dispatchKeyEvent(event);
+    }
+
+    private boolean navigateDpad(KeyEvent event, View current) {
+        int direction;
+        switch (event.getKeyCode()) {
+            case KeyEvent.KEYCODE_DPAD_LEFT: direction = View.FOCUS_LEFT; break;
+            case KeyEvent.KEYCODE_DPAD_RIGHT: direction = View.FOCUS_RIGHT; break;
+            case KeyEvent.KEYCODE_DPAD_UP: direction = View.FOCUS_UP; break;
+            case KeyEvent.KEYCODE_DPAD_DOWN: direction = View.FOCUS_DOWN; break;
+            default: return false;
+        }
+        if (event.getAction() == KeyEvent.ACTION_DOWN && current != null) {
+            View next = current.focusSearch(direction);
+            if (next != null) next.requestFocus();
+        }
+        return true;
     }
 
     private void navigateBack() {

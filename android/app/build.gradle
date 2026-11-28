@@ -16,6 +16,7 @@ android {
         targetSdk 33
         versionCode 3
         versionName '0.1.2-ui'
+        testInstrumentationRunner 'io.github.brijoe.psrift.NativeUiChecks'
     }
 
     compileOptions {

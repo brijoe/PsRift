@@ -76,4 +76,17 @@ This build is an interaction experiment. It is not yet wired to the JavaScript c
 
 Glass-inspired native rendering uses Canvas radial lighting and translucent gradient surfaces. It does not implement optical refraction or sample/blur the background, and is not Apple Liquid Glass. Text is rendered unblurred. The home screen keeps the console, one primary action and two short secondary entries; detailed offline limitations remain in About.
 
-Original PsRift mark and adaptive launcher icons are included, with an Android 13 monochrome layer. No Sony logo or third-party icon artwork is included. Build/install/launch succeeded on the target handheld; subsequent UIAutomator captures returned a null root despite the app being focused, so the updated full device test is not marked passed. Physical input and visual approval remain manual.
+Original PsRift mark and adaptive launcher icons are included, with an Android 13 monochrome layer. No Sony logo or third-party icon artwork is included. Build/install/launch succeeded on the target handheld. UIAutomator still returns a null root, so that external smoke script is not marked passed. A separate native instrumentation test now validates the actual Activity directly (see below). Physical input and visual approval remain manual.
+
+## Native instrumentation regression
+
+[NativeUiChecks.java](app/src/androidTest/java/io/github/brijoe/psrift/NativeUiChecks.java) is a dependency-free Android instrumentation runner. It passed 94 checks on Retroid Pocket 6 / Android 13, including app-only Chinese and English View renders at 1920×1080. Coverage includes both languages, real Activity layout and focus, explicit D-pad/A/B dispatch, cancel and stale timers, error/retry, modal hierarchy, picture persistence, rest confirmation, input readout and guarded app exit. These are programmatically delivered events, not physical controller verification. The runner restores language/picture preferences and can save app-only View renders in the debug app's private files.
+
+```sh
+gradle -p android assembleDebug assembleDebugAndroidTest
+adb -s YOUR_DEVICE install -r android/app/build/outputs/apk/debug/app-debug.apk
+adb -s YOUR_DEVICE install -r android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb -s YOUR_DEVICE shell am instrument -w io.github.brijoe.psrift.test/io.github.brijoe.psrift.NativeUiChecks
+```
+
+Check the `PASS` / `FAIL` text: `am instrument` may return shell exit code 0 even when the runner reports a failure. The test-only APK is separate from the app and should not be distributed as the user build.
