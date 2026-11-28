@@ -2,16 +2,24 @@
 
 A handheld-first PS5 streaming client for Android and SteamOS, focused on intuitive UI, gamepad navigation, and Chinese/English support. **In development: the current build is an interaction prototype and architecture scaffold, not a working PS5 streaming client.**
 
-面向 **Android 掌机与 SteamOS 掌机**的 PS5 Remote Play 项目。状态：调研方案 + UI 交互对齐稿 v1，**尚无真实串流实现、APK 或原生客户端**。
+面向 **Android 掌机与 SteamOS 掌机**的 PS5 Remote Play 项目。当前已有 **Android 原生 UI 测试版**、双语离线交互稿和共享会话核心；**尚未实现真实 PS5 串流**。
+
+## Android 原生测试版
+
+优先适配 Retroid Pocket 6（Android 13、1920×1080 横屏）。原生 Activity / Views，包含首页、可取消的模拟连接、快捷面板、待机二次确认、按键/摇杆/扳机检测，以及系统/中文/英文语言设置。无 WebView、无网络权限。
+
+构建与测试说明见 [Android 模块](android/README.md)。这是可安装的 UI 测试版，不提供 PSN 登录、主机配对、视频解码或 PS5 输入发送。
+
 
 ## Source & validation
 
-- `core/`: experimental JavaScript interaction model, bilingual messages and input handling. Not yet wired into the HTML prototype or a native client.
-- `adapters/`: native bridge contracts only; Android and SteamOS implementations are not provided yet.
-- `ui/`: standalone bilingual HTML prototype, screenshots and Playwright checks.
+- `android/`: native Java Activity / Views UI test for Android handhelds, with local language preferences and live input detection. It does not use the JS runtime or implement streaming yet.
+- `core/`: JavaScript session controller, generation-safe events, bilingual messages and input handling; now used by the HTML prototype.
+- `adapters/`: validated native streaming bridge contracts only; no working Remote Play bridge is supplied.
+- `ui/src/`: editable HTML template and UI source, bundled into the self-contained prototype.
 - `docs/`: research, UX specification and implementation boundaries.
 
-Run `npm test` for the current core tests. To check the prototype, run `npm --prefix ui ci`, `npx --prefix ui playwright install chromium --only-shell`, then `node ui/verify.cjs`. Browser system dependencies may be required. Hardware gamepad and native streaming remain untested.
+Run `npm ci`, `npm test`, and `npm run build` for the shared core and offline prototype. `npm run check:build` verifies that the committed generated HTML matches its source. To check the UI, run `npm --prefix ui ci`, `npx --prefix ui playwright install chromium --only-shell`, then `npm run test:ui`. Browser system dependencies may be required. Physical sticks/triggers and real PS5 streaming remain unverified.
 
 Not affiliated with or endorsed by Sony Interactive Entertainment.
 
@@ -47,9 +55,9 @@ Not affiliated with or endorsed by Sony Interactive Entertainment.
 
 已明确：支持 Android 掌机和 SteamOS 掌机；掌机自身按键可操作；目标为串流用户自己的 PS5，而不是实现 PS Plus 云游戏。
 
-待确认：具体掌机型号、Android/SteamOS 版本、PS5 固件、局域网还是外网优先、是否有双屏 / 背键、个人自用还是公开发行、是否接受 AGPL 开源派生路线。
+已明确：Android 优先，当前真机为 Retroid Pocket 6、Android 13。待确认：PS5 固件、局域网还是外网优先、SteamOS 样机、个人自用还是公开发行、是否接受 AGPL 开源派生路线。
 
-未开展：索尼账号登录、主机配对、设备安装、外网端口调整、真机性能测试、付费软件购买、远程仓库创建。
+已开展：GitHub 源码推送、Android 原生 UI 测试版构建与安装。未开展：索尼账号登录、PS5 主机配对、真实串流性能测试、外网端口调整、付费软件购买。
 
 ## 开发组织建议
 

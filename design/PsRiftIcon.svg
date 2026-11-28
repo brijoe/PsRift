@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 108 108">
+<defs>
+ <linearGradient id="base" x2="1" y2="1"><stop stop-color="#152c4e"/><stop offset=".5" stop-color="#121c37"/><stop offset="1" stop-color="#342253"/></linearGradient>
+ <radialGradient id="aura"><stop stop-color="#45e0e8" stop-opacity=".4"/><stop offset="1" stop-color="#45e0e8" stop-opacity="0"/></radialGradient>
+ <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f5ffff"/><stop offset=".45" stop-color="#92eafa"/><stop offset="1" stop-color="#74a6f8"/></linearGradient>
+ <linearGradient id="wing" x2="1" y2="1"><stop stop-color="#cedaff"/><stop offset="1" stop-color="#9f91ed"/></linearGradient>
+ <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#030919" flood-opacity=".45"/></filter>
+</defs>
+<rect x="1" y="1" width="106" height="106" rx="27" fill="url(#base)" stroke="#b7e8ff" stroke-opacity=".22"/>
+<ellipse cx="29" cy="24" rx="68" ry="62" fill="url(#aura)"/>
+<path d="M8 43 Q28 3 80 9" fill="none" stroke="#d7ffff" stroke-opacity=".1" stroke-width=".8"/>
+<g filter="url(#shadow)">
+ <path d="M33 32 Q33 26 39 29 L54 38 L54 50 L44 44 L44 72 Q44 76 40 74 L33 70 Z" fill="url(#glass)"/>
+ <path d="M59 36 L77 47 Q84 52 77 57 L59 68 L59 55 L65 52 L59 49 Z" fill="url(#wing)"/>
+ <path d="M34 33 Q34 28 39 31 L52 39 M60 38 L76 48" fill="none" stroke="#ffffff" stroke-opacity=".8" stroke-width="1.1" stroke-linecap="round"/>
+</g>
+</svg>

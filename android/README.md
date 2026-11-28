@@ -1,0 +1,79 @@
+# PsRift Android native UI test / 原生掌机交互测试版
+
+**This is an offline interface test, not a working Remote Play client.** No PSN sign-in, pairing, discovery, video decoder or remote input is implemented. Every connection step and console action is visibly marked as simulated.
+
+这是原生 Android `Activity` + 系统 `Views`，不是 WebView。它没有 `INTERNET` 权限、AndroidX、第三方运行时依赖、账号采集、统计或输入日志。仅保存语言偏好；真实按键与轴值只暂存在检测页内存。
+
+## Build
+
+- Application ID / namespace: `io.github.brijoe.psrift`
+- Min SDK 26, target SDK 33, compile SDK 37.1
+- AGP 9.4.1, Java 17, Gradle 9.6.1
+- Needs installed Android SDK platform 37.1 and suitable build tools. AGP plugin must be available from the configured repositories or Gradle cache.
+
+Using an installed Gradle (no wrapper JAR is committed yet):
+
+```sh
+ANDROID_HOME=/path/to/android-sdk gradle -p android assembleDebug
+```
+
+On this ARM64 Ubuntu host, supply the preinstalled native `aapt2` binary:
+
+```sh
+ANDROID_HOME=/root/android-sdk \
+/root/.gradle/wrapper/dists/gradle-9.6.1-bin/4ticwg1pgcbps2hj28r8so764/gradle-9.6.1/bin/gradle \
+-p android \
+-Pandroid.aapt2FromMavenOverride=/root/android-sdk/native-arm64/aapt2 \
+assembleDebug --offline --console=plain
+```
+
+Expected debug output: `android/app/build/outputs/apk/debug/app-debug.apk`. Build output is ignored by Git. The ARM64 override is host-specific and deliberately not hardcoded into project configuration. This module does not copy source/configuration from other applications.
+
+## Interaction
+
+- Horizontal handheld layout, layered blue/violet lighting, translucent gradient cards, fine highlights and high-contrast focus borders.
+- Home: one primary **Connect · Demo** action; controls detector and preferences are separate.
+- D-pad / left stick: native focus navigation. South / A: activate. East / B: back. The detector does not use analog sticks to move focus while measuring them.
+- Android Home and power keys are not intercepted; no Root, accessibility service or system-wide remapping.
+- Four simulated connection steps (about 4.4s); cancelling or leaving foreground invalidates pending callbacks.
+- Placeholder landscape is custom Canvas artwork, not game footage or real streaming.
+- Start / Menu opens the quick panel, which supports D-pad and left-stick focus. PS button and touchpad entries only explain / demonstrate their role. B returns from touchpad to quick panel, and from the rest confirmation to the end dialog. B on the main quick/end dialog returns to the placeholder.
+- Home has explicit focus links between the primary action and the two secondary actions, so controller navigation does not depend on incidental text heights. Touch-down gives focus before the normal Android click handler, avoiding the first tap being consumed only to focus.
+- Disconnect and rest mode have separate labels; rest mode gets another confirmation, with Back selected by default. Neither affects a PS5.
+- Input screen shows `InputDevice` names, device/vendor/product IDs, source flags, reported ranges, actual keyCode/down/up/repeat, and analog axis values including LTRIGGER / RTRIGGER / BRAKE / GAS. Readouts are not written to files or logs.
+- Language: follow system, Simplified Chinese or English. Saved in app-private preferences and applied on Activity recreation.
+- `onPause`: cancels simulation timers, clears held-button/readout state, dismisses dialogs and returns simulated streaming to home. The test never keeps a hidden session running.
+
+## Native session policy (0.1.1-ui)
+
+[SessionModel.java](app/src/main/java/io/github/brijoe/psrift/SessionModel.java) is a pure-Java, Android-independent state machine used by the Activity. It rejects repeated starts, checks callback generation and monotonic stages, locks gameplay input while panels are open, distinguishes cancel/disconnect/rest, and requires explicit rest confirmation. Stop requests need a simulated backend acknowledgement before ending. Leaving the foreground invalidates callbacks; dispose permanently rejects new actions.
+
+Picture preferences (Smooth/Balanced/Sharp) are persisted locally and reflected in the selection. They do not change a real video stream. The connection screen includes an explicit simulated-failure test and retry path. B on the home screen asks before closing the app.
+
+The model has 83 plain-Java checks, without JUnit or Android runtime:
+
+```sh
+testBuildDir=$(mktemp -d)
+javac -d "$testBuildDir" android/app/src/main/java/io/github/brijoe/psrift/SessionModel.java android/test/SessionModelTest.java
+java -ea -cp "$testBuildDir" SessionModelTest
+```
+
+## Device verification
+
+This module was built successfully and installed on a Retroid Pocket 6 running Android 13 (SDK 33), with a 1920×1080 landscape UI. ADB launch reported `Status: ok`; the initial primary button focus and visible UI were checked via the native view hierarchy. Chinese-to-English switching and injected key handling were exercised during smoke testing.
+
+[smoke.py](scripts/smoke.py) is a reusable ADB check for an explicitly selected device. It never pairs or scans the network and stops if PsRift is no longer visible. It injects key events; it does not prove that physical gamepad buttons or stick/trigger axes work. The full run was interrupted when the device returned to the launcher, so it is **not recorded as a full pass**. Physical input mapping, trigger ranges, gamepad feel, font scaling and complete modal/resume regression still need manual verification.
+
+```sh
+python3 android/scripts/smoke.py --serial YOUR_ADB_SERIAL
+```
+
+No device IP address or pairing code is stored in the project. Language preferences are retained between installs; no application data is cleared. A/B means Android `KEYCODE_BUTTON_A` / `KEYCODE_BUTTON_B`, which may differ from the printed letters.
+
+This build is an interaction experiment. It is not yet wired to the JavaScript core or a shared protocol layer; Android handles its local demo state natively. No claim of PS5 streaming compatibility or latency is made.
+
+## Visual revision (0.1.2-ui)
+
+Glass-inspired native rendering uses Canvas radial lighting and translucent gradient surfaces. It does not implement optical refraction or sample/blur the background, and is not Apple Liquid Glass. Text is rendered unblurred. The home screen keeps the console, one primary action and two short secondary entries; detailed offline limitations remain in About.
+
+Original PsRift mark and adaptive launcher icons are included, with an Android 13 monochrome layer. No Sony logo or third-party icon artwork is included. Build/install/launch succeeded on the target handheld; subsequent UIAutomator captures returned a null root despite the app being focused, so the updated full device test is not marked passed. Physical input and visual approval remain manual.

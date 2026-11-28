@@ -2,5 +2,13 @@
   "name": "PsRift",
   "private": true,
   "type": "module",
-  "scripts": {"test": "node --test core/test/*.test.js"}
+  "scripts": {
+    "test": "node --test core/test/*.test.js",
+    "build": "node scripts/build.js",
+    "check:build": "node scripts/build.js --check",
+    "test:ui": "node ui/verify.cjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
 }
