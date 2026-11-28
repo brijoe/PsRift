@@ -1,0 +1,3 @@
+[submodule "vendor/momiji"]
+	path = vendor/momiji
+	url = https://github.com/yazanj082/momiji.git

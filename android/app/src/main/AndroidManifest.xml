@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Offline UI prototype. Intentionally no INTERNET, account, storage or input-capture permissions. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-feature android:name="android.hardware.gamepad" android:required="false" />
     <application
         android:allowBackup="false"
         android:label="@string/app_name"
@@ -8,6 +9,8 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
+        <activity android:name=".stream.PairingActivity" android:exported="false" android:screenOrientation="sensorLandscape" />
+        <activity android:name=".stream.RealStreamActivity" android:exported="false" android:screenOrientation="sensorLandscape" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

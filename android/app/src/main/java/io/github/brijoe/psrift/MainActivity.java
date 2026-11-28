@@ -3,6 +3,10 @@ package io.github.brijoe.psrift;
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.Context;
+import android.content.Intent;
+import io.github.brijoe.psrift.stream.ConsoleStore;
+import io.github.brijoe.psrift.stream.PairingActivity;
+import io.github.brijoe.psrift.stream.RealStreamActivity;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.graphics.Canvas;
@@ -85,6 +89,11 @@ public final class MainActivity extends Activity {
         try { session.setPicture(SessionModel.Picture.valueOf(savedPicture)); }
         catch (IllegalArgumentException ignored) { session.setPicture(SessionModel.Picture.BALANCED); }
         render();
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == 100) render();
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {
@@ -270,15 +279,20 @@ public final class MainActivity extends Activity {
         console.setPadding(dp(26), dp(22), dp(26), dp(22));
         console.setElevation(dp(8));
         console.setBackground(shape(Color.rgb(32, 47, 53), Color.rgb(45, 61, 67), 1));
-        addText(console, R.string.console_status, 11, LIME, 9);
+        ConsoleStore store = new ConsoleStore(this);
+        TextView pairingStatus = text(getString(store.isPaired() ? R.string.console_paired : R.string.console_unpaired), 11, LIME);
+        console.addView(pairingStatus);
         LinearLayout hero = row();
-        TextView name = text(getString(R.string.console_name), 31, INK);
+        TextView name = text(store.isPaired() ? store.getName() : "PS5", 31, INK);
         hero.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
         ImageView mark = new ImageView(this);
         mark.setImageResource(R.drawable.psrift_mark);
         hero.addView(mark, new LinearLayout.LayoutParams(dp(68), dp(68)));
         console.addView(hero);
-        Button connect = button(R.string.connect_demo, true, this::startSimulation);
+        Button connect = button(store.isPaired() ? R.string.connect_real : R.string.pair_ps5, true, () -> {
+            if (store.isPaired()) startActivity(new Intent(this, RealStreamActivity.class));
+            else startActivityForResult(new Intent(this, PairingActivity.class), 100);
+        });
         console.addView(connect);
         LinearLayout.LayoutParams left = new LinearLayout.LayoutParams(0, -2, 1.6f);
         left.rightMargin = dp(18);
@@ -563,6 +577,11 @@ public final class MainActivity extends Activity {
         }
         body.addView(choices);
         body.addView(button(getString(R.string.picture_title) + ": " + getString(pictureLabel()), false, this::showPicture));
+        body.addView(button(R.string.pair_ps5, false, () -> startActivityForResult(new Intent(this, PairingActivity.class), 100)));
+        body.addView(button(R.string.connect_demo, false, this::startSimulation));
+        body.addView(button(R.string.license_title, false, () -> new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.license_title).setMessage(R.string.license_notice)
+                .setPositiveButton(R.string.back, null).show()));
         addText(body, R.string.about_title, 20, INK, 6);
         addText(body, R.string.about_note, 12, MUTED, 10);
         addText(body, R.string.privacy_note, 11, MUTED, 10);

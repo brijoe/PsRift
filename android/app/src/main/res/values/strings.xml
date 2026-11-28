@@ -1,12 +1,12 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string name="app_name">PsRift</string>
-    <string name="prototype">PREVIEW · OFFLINE</string>
+    <string name="prototype">LAN · DEVELOPMENT</string>
     <string name="home_title">Your console. Ready when you are.</string>
     <string name="home_subtitle">Handheld first</string>
     <string name="console_name">Living room PS5</string>
     <string name="console_status">Sample console · Not paired</string>
-    <string name="connect_demo">Connect  ↗  Demo</string>
+    <string name="connect_demo">UI demo</string>
     <string name="device_title">Controls</string>
     <string name="device_subtitle">Test actual gamepad buttons, sticks and triggers</string>
     <string name="settings_title">Settings</string>
@@ -36,7 +36,7 @@
     <string name="touchpad_note">Right stick to move · A to touch · Menu to click. Demonstration only.</string>
     <string name="touchpad_close">Back</string>
     <string name="picture">Picture</string>
-    <string name="picture_note">Preference only. No live video changes.</string>
+    <string name="picture_note">Saved for the next real connection. H.264, 60 fps; 720p or 1080p target.</string>
     <string name="end_stream">End session</string>
     <string name="resume">Resume</string>
     <string name="end_title">End this session?</string>
@@ -53,7 +53,7 @@
     <string name="language_system">Follow system</string>
     <string name="language_chinese">简体中文</string>
     <string name="language_english">English</string>
-    <string name="privacy_note">Offline. No accounts, analytics or stored input logs.</string>
+    <string name="privacy_note">Pairing keys are encrypted using Android Keystore. Sony sign-in opens your browser. Native development logs may contain device metadata; do not share raw logcat.</string>
     <string name="input_title">Controls</string>
     <string name="input_note">Press a button or move a stick to inspect live input. B to return.</string>
     <string name="device_summary">Device: %1$s • Android %2$s (SDK %3$d)</string>
@@ -69,8 +69,8 @@
     <string name="refresh_devices">Refresh device list</string>
     <string name="release_note">The demo stops when the app leaves the foreground.</string>
     <string name="about_title">About PsRift</string>
-    <string name="about_note">PsRift 0.1.2 · Native UI preview
-Streaming backend not connected yet.</string>
+    <string name="about_note">PsRift 0.2.0 · LAN development build
+H.264 video, audio and gamepad via the Chiaki/Momiji native backend. Live streaming requires console pairing.</string>
     <string name="picture_title">Picture</string>
     <string name="picture_smooth">Smooth · 720p</string>
     <string name="picture_balanced">Balanced · 1080p</string>
@@ -83,4 +83,10 @@ Streaming backend not connected yet.</string>
     <string name="error_title">Connection interrupted</string>
     <string name="error_note">Simulated failure. Try again.</string>
     <string name="simulate_failure">Simulate failure</string>
+    <string name="pair_ps5">Pair PS5</string>
+    <string name="connect_real">Connect  ↗</string>
+    <string name="console_paired">Paired · Local network</string>
+    <string name="console_unpaired">Not paired</string>
+    <string name="license_title">Open source &amp; credits</string>
+    <string name="license_notice">PsRift derives from Chiaki and Momiji under GNU AGPLv3 with the OpenSSL additional permission. Native backend: Momiji 1.1.4, commit 4ffeb8722368002343178c00913c447f33d3f5e7. Source and build information: github.com/brijoe/PsRift. This product is not affiliated with Sony.</string>
 </resources>

@@ -1,14 +1,16 @@
 # PsRift · PS游隙
 
-A handheld-first PS5 streaming client for Android and SteamOS, focused on intuitive UI, gamepad navigation, and Chinese/English support. **In development: the current build is an interaction prototype and architecture scaffold, not a working PS5 streaming client.**
+A handheld-first PS5 streaming client for Android and SteamOS, focused on intuitive UI, gamepad navigation, and Chinese/English support. **Android LAN development build: real Chiaki/Momiji backend integrated; live PS5 pairing, video/audio and controller validation are pending. SteamOS remains planned.**
 
-面向 **Android 掌机与 SteamOS 掌机**的 PS5 Remote Play 项目。当前已有 **Android 原生 UI 测试版**、双语离线交互稿和共享会话核心；**尚未实现真实 PS5 串流**。
+面向 **Android 掌机与 SteamOS 掌机**的 PS5 Remote Play 项目。Android `0.2.0-lan-dev` 已接入真实 Chiaki/Momiji 内核，包含 Sony 浏览器登录取得 Account ID、局域网配对、原生音视频与手柄回传接口；**主机真实配对/出图/音频/输入尚待验证，不能将内核加载测试视作串流成功。**
+
+[真实串流接入与测试边界](docs/真实串流接入.md) · [AGPLv3 与附加许可](COPYING)
 
 ## Android 原生测试版
 
-优先适配 Retroid Pocket 6（Android 13、1920×1080 横屏）。原生 Activity / Views，包含首页、可取消的模拟连接、快捷面板、待机二次确认、按键/摇杆/扳机检测，以及系统/中文/英文语言设置。无 WebView、无网络权限。
+优先适配 Retroid Pocket 6（Android 13、1920×1080 横屏）。原生 Activity / Views，包含真实配对入口、H.264/60fps 视频 Surface、原生音频、标准手柄回传、触屏触摸板、PS 键与退出确认。已加入网络权限；浏览器认证、Account ID 与配对信息处理说明见 [真实串流接入](docs/真实串流接入.md)。
 
-构建与测试说明见 [Android 模块](android/README.md)。这是可安装的 UI 测试版，不提供 PSN 登录、主机配对、视频解码或 PS5 输入发送。
+构建与测试说明见 [Android 模块](android/README.md)。开发版已安装，12项JNI/授权回调检查通过；配对页面可启动。**尚未完成 Sony 登录及 PS5 真实会话验证，不承诺已有出图、音频或手柄实测结果。**
 
 玻璃风格原生版已完成 94 项真机 instrumentation 检查（程序注入按键，不等于实体手柄实测）。[中文原生首页](docs/images/PsRiftGlassChinese.png) · [English native home](docs/images/PsRiftGlassEnglish.png) · [图标](design/PsRiftIcon.png)
 
@@ -17,7 +19,7 @@ A handheld-first PS5 streaming client for Android and SteamOS, focused on intuit
 
 ## Source & validation
 
-- `android/`: native Java Activity / Views UI test for Android handhelds, with local language preferences and live input detection. It does not use the JS runtime or implement streaming yet.
+- `android/`: native Java/Kotlin Android client, real LAN pairing/session bridge, encrypted console storage, language preferences and input handling. Streaming validation is pending.
 - `core/`: JavaScript session controller, generation-safe events, bilingual messages and input handling; now used by the HTML prototype.
 - `adapters/`: validated native streaming bridge contracts only; no working Remote Play bridge is supplied.
 - `ui/src/`: editable HTML template and UI source, bundled into the self-contained prototype.

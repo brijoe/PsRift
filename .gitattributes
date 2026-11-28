@@ -1,0 +1,3 @@
+# Preserve upstream license notices and JNI bindings byte-for-byte apart from documented adaptations.
+android/app/src/main/assets/licenses/*.txt -whitespace
+android/app/src/main/java/com/metallic/chiaki/lib/Chiaki.kt -whitespace

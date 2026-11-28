@@ -1,4 +1,14 @@
-# PsRift Android native UI test / 原生掌机交互测试版
+# PsRift Android / 原生掌机客户端
+
+## Current: 0.2.0-lan-dev
+
+Real LAN pairing and Chiaki/Momiji streaming backend are now integrated. See [the integration and validation notes](../docs/真实串流接入.md). `INTERNET` permission is now present. Sony sign-in uses the external browser; paired credentials are encrypted with Android Keystore. The native ARM64 library is verified from the upstream release, not rebuilt on this ARM64 host. Root `COPYING` applies.
+
+The current build compiles and installs on Retroid Pocket 6; 12 JNI and OAuth callback checks passed, and the pairing Activity launch/form checks completed. **No successful live PS5 pairing/video/audio/controller result has been recorded yet.** Earlier UI-only checks below describe the previous 0.1.x baseline, not validation of the new network backend.
+
+Backend tests (default runner): `gradle -p android assembleDebugAndroidTest`, install the test APK, then `adb -s YOUR_DEVICE shell am instrument -w io.github.brijoe.psrift.test/io.github.brijoe.psrift.NativeBackendChecks`. For the pairing form runner, add `-PpsRiftTestRunner=io.github.brijoe.psrift.PairingUiChecks` at build time. Test output must explicitly say PASS; a shell code of 0 alone does not prove success.
+
+## Historical UI-only baseline: 0.1.x
 
 **This is an offline interface test, not a working Remote Play client.** No PSN sign-in, pairing, discovery, video decoder or remote input is implemented. Every connection step and console action is visibly marked as simulated.
 

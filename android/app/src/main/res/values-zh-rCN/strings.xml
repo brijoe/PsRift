@@ -1,12 +1,12 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string name="app_name">PsRift</string>
-    <string name="prototype">预览版 · 离线</string>
+    <string name="prototype">局域网 · 开发版</string>
     <string name="home_title">你的主机，随时继续。</string>
     <string name="home_subtitle">掌机优先</string>
     <string name="console_name">客厅 PS5</string>
     <string name="console_status">样例主机 · 未配对</string>
-    <string name="connect_demo">连接  ↗  演示</string>
+    <string name="connect_demo">界面演示</string>
     <string name="device_title">按键与摇杆</string>
     <string name="device_subtitle">检测真实按键、摇杆与模拟扳机</string>
     <string name="settings_title">设置</string>
@@ -36,7 +36,7 @@
     <string name="touchpad_note">右摇杆移动 · A 接触 · Menu 按压。仅演示入口。</string>
     <string name="touchpad_close">返回</string>
     <string name="picture">画质</string>
-    <string name="picture_note">保存偏好，不改变真实视频。</string>
+    <string name="picture_note">应用于下次真实连接。H.264、60 fps；720p 或 1080p 目标。</string>
     <string name="end_stream">结束</string>
     <string name="resume">继续</string>
     <string name="end_title">结束本次体验？</string>
@@ -53,7 +53,7 @@
     <string name="language_system">跟随系统</string>
     <string name="language_chinese">简体中文</string>
     <string name="language_english">English</string>
-    <string name="privacy_note">离线运行，无账号、无统计，不保存按键记录。</string>
+    <string name="privacy_note">配对密钥使用 Android Keystore 加密。Sony 登录在系统浏览器完成。原生开发日志可能包含设备信息，请勿分享原始 logcat。</string>
     <string name="input_title">按键与摇杆</string>
     <string name="input_note">按下按键或移动摇杆查看实时输入。B 返回。</string>
     <string name="device_summary">设备：%1$s · Android %2$s（SDK %3$d）</string>
@@ -69,8 +69,8 @@
     <string name="refresh_devices">刷新设备列表</string>
     <string name="release_note">离开前台自动停止演示。</string>
     <string name="about_title">关于 PsRift</string>
-    <string name="about_note">PsRift 0.1.2 · 原生界面预览
-串流内核尚未接入。</string>
+    <string name="about_note">PsRift 0.2.0 · 局域网开发版
+Chiaki/Momiji 原生内核处理 H.264、音频与手柄。真实串流需要先配对主机。</string>
     <string name="picture_title">画质</string>
     <string name="picture_smooth">流畅 · 720p</string>
     <string name="picture_balanced">均衡 · 1080p</string>
@@ -83,4 +83,10 @@
     <string name="error_title">连接中断</string>
     <string name="error_note">模拟故障。请重试。</string>
     <string name="simulate_failure">模拟失败</string>
+    <string name="pair_ps5">配对 PS5</string>
+    <string name="connect_real">连接  ↗</string>
+    <string name="console_paired">已配对 · 局域网</string>
+    <string name="console_unpaired">尚未配对</string>
+    <string name="license_title">开源许可与致谢</string>
+    <string name="license_notice">PsRift 复用 Chiaki 与 Momiji，遵循 GNU AGPLv3 及 OpenSSL 附加许可。原生内核：Momiji 1.1.4，提交 4ffeb8722368002343178c00913c447f33d3f5e7。源码及构建说明：github.com/brijoe/PsRift。非 Sony 官方产品。</string>
 </resources>
