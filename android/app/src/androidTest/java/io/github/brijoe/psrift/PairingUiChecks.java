@@ -27,6 +27,14 @@ public final class PairingUiChecks extends Instrumentation {
                     if(pin.isSaveEnabled())throw new AssertionError("PIN saved in view state");
                     if(!pin.getText().toString().isEmpty())throw new AssertionError("Unexpected stored PIN");
                     if(((TextView)field(target,"status")).getText().length()==0)throw new AssertionError("Missing instructions");
+                    int step=(Integer)field(target,"pairingStep");
+                    android.view.View primary=(android.view.View)field(target,step==0?"loginButton":"searchButton");
+                    android.graphics.Rect visible=new android.graphics.Rect();
+                    if(!primary.isShown()||!primary.getGlobalVisibleRect(visible)||visible.height()<primary.getHeight()*0.9f)
+                        throw new AssertionError("Primary pairing action is clipped or hidden");
+                    android.view.View redirect=(android.view.View)field(target,"redirectInput");
+                    if(step==0&&(!redirect.getGlobalVisibleRect(visible)||visible.height()<redirect.getHeight()*0.9f))
+                        throw new AssertionError("Redirect input is clipped or hidden");
                 }catch(Throwable e){failure.set(e);}
             });
             if(failure.get()!=null)throw new AssertionError(failure.get());
