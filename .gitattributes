@@ -2,3 +2,5 @@
 android/app/src/main/assets/licenses/*.txt -whitespace
 android/app/src/main/java/com/metallic/chiaki/lib/Chiaki.kt -whitespace
 android/gradlew.bat text eol=crlf -whitespace
+# Unified diff context must retain the source's tabs after its leading context marker.
+patches/*.patch -whitespace

@@ -19,6 +19,10 @@ A user-confirmed earlier video/wake result remains valuable, but does not automa
 
 Latest frameless-loading build: a 30-second passive real session received its first actual-frame indication about12 seconds after launch, remained non-terminal, then disconnected without requesting console rest. Its all-poll summary covered20.5 seconds: mean released-frame fps53.6, actual bitrate4.71 Mbps, mean interval loss1.744% / peak15.770%, decode mean6.94ms / peak29.32ms, peak frame gap300.5ms. This confirms loading-to-real-video integration, **not stable playability**. Scene was uncontrolled, no gameplay input was sent. Version publication is paused; only code and device validation continue.
 
+## Active audio/video acceptance issue
+
+The user reports delayed/stuttering picture and broken built-in-speaker audio with both endpoints on Wi-Fi. [Investigation and source evidence](AudioVideoStutterInvestigation.md) distinguish idle-link jitter, shared native receive/decode backpressure and a reproduced source-level audio mutex leak. The host fault-injection test passes for the committed patch, but the packaged JNI is unchanged; audible stutter is **not fixed or accepted**. The seamless60fps Surface hint builds successfully; installation was skipped when PsRift was running so the user's session was not interrupted.
+
 ## Local deterministic checks
 
 Run the [JavaScript tests](../package.json) and generated-artifact check:

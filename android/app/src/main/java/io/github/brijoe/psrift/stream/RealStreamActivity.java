@@ -307,7 +307,17 @@ public final class RealStreamActivity extends Activity implements SurfaceHolder.
         touchPointer=-1;lastAxisNavigation=0;
         if(engine!=null){engine.touch(0,0,false);engine.psButton(false);engine.touchClick(false);engine.neutralize();}
     }
+    private void matchStreamFrameRate(android.view.Surface surface){
+        // Same seamless-only source-rate hint as the pinned upstream; never forces a black-screen mode switch.
+        if(android.os.Build.VERSION.SDK_INT<30||surface==null||!surface.isValid())return;
+        StreamProfile profile=StreamProfile.fromPreference(getSharedPreferences("psRiftPreferences",0).getString("picture","BALANCED"));
+        try {
+            if(android.os.Build.VERSION.SDK_INT>=31)surface.setFrameRate(profile.fps,android.view.Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE,android.view.Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS);
+            else surface.setFrameRate(profile.fps,android.view.Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE);
+        } catch(IllegalArgumentException|IllegalStateException ignored) { /* Unsupported hints must not abort streaming. */ }
+    }
     @Override public void surfaceCreated(SurfaceHolder holder){
+        matchStreamFrameRate(holder.getSurface());
         if(presentationTestMode){showStatus(t("界面回归 · 未建立串流","UI regression · No stream"),false);showLoading(t("加载画面 · 界面回归","Loading video · UI regression"),t("仅验证界面，不建立串流","Presentation check only. No stream is started"));return;}
         if(closing||terminal)return;ConsoleStore store=new ConsoleStore(this);
         if(!store.isPaired()){showResult(t("请先配对 PS5","Pair your PS5 first"),t("返回首页添加主机","Add your console from the home screen"),false);return;}
@@ -329,7 +339,7 @@ public final class RealStreamActivity extends Activity implements SurfaceHolder.
         try{engine.start(store.getHost(),registration,secret,profile.width,profile.height,profile.bitrateKbps,holder.getSurface());}
         finally{Arrays.fill(registration,(byte)0);Arrays.fill(secret,(byte)0);}
     }
-    @Override public void surfaceChanged(SurfaceHolder holder,int format,int width,int height){if(engine!=null&&!closing&&!terminal)engine.setSurface(holder.getSurface());}
+    @Override public void surfaceChanged(SurfaceHolder holder,int format,int width,int height){matchStreamFrameRate(holder.getSurface());if(engine!=null&&!closing&&!terminal)engine.setSurface(holder.getSurface());}
     @Override public void surfaceDestroyed(SurfaceHolder holder){if(engine!=null)engine.setSurface(null);}
     private void back(){
         if(closing||resting)return;

@@ -6,6 +6,9 @@ This file separates development changes from verified outcomes. A version headin
 
 ### In development
 
+- Audio/video stutter remains an active user-reported defect, not certified as fixed. Added a seamless-only60fps Surface hint matching upstream; build passes, device installation was skipped while app running.
+- Added a separately applicable native audio timeout-unlock patch and host fault-injection regression reproducing the original source defect. **Packaged JNI is unchanged**; native rebuild/playback verification remains required. See [investigation](docs/AudioVideoStutterInvestigation.md).
+
 - Android Kotlin/Compose frameless console-stage home; controller inspection is nested in Settings. Vector D-pad/button-keycap hints respond to input mode and page actions.
 - Explicit keyboard/gamepad input-mode focus, stale action cleanup across page/visibility changes. Home passive discovery stops immediately on pause; resumed home rechecks metadata and re-acquires focus. Observed console state expires after30 seconds.
 - RP6 Compose regression now covers86 bilingual checks, including pause/resume owner cleanup. Passive home discovery is explicitly distinguished from stream/wake requests in test output.
