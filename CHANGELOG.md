@@ -17,7 +17,8 @@ This file separates development changes from verified outcomes. A version headin
 
 - In the preceding Android development sequence, the user confirmed actual PS5 picture and LAN rest-mode wake on Retroid Pocket 6 / Android 13.
 - Audio and the complete physical-controller behavior have not been user-accepted. Prior focused tests and injected key events are not a substitute.
-- Current-preview build, instrumentation and telemetry sampling results must be attached to the final candidate record; **no performance figures are claimed here**. Device access for current sampling is unavailable at the time of this draft.
+- Android candidate built/installed on RP6; 46 bilingual Compose semantics and 14 isolated safety checks passed. Passive live video samples (60s / 180s) are documented in [Performance report](docs/PerformanceReport.md); loss and frame-gap spikes remain. No stable-playability, physical-key or audible-quality certification is made.
+- RP6 went offline during the final overlay-test install, so newer strengthened navigation/overlay checks remain pending rather than falsely passed.
 - No SteamOS/x86-64 handheld or Gaming Mode result is established. Host compilation or headless startup, if completed, must identify its architecture and remain separately labelled.
 - Compose UI/Foundation `1.13.0-beta01` and Material 3 `1.5.0-beta01` are pre-release dependencies. This preview is not a stable/store-certified product.
 - Native ARM64 backend remains the pinned, hash-verified Momiji v1.1.4 release artifact; it was not native-source-built on the ARM64 proot host. Corresponding source and notices must accompany distribution.

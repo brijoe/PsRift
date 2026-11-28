@@ -65,7 +65,15 @@ g++ -std=c++17 steamos/src/launchPolicy.cpp steamos/tests/launchPolicyTest.cpp \
 
 ## Validation status
 
-The authoring subagent could not run shell commands: the host rejected the fixed workspace-write sandbox (`landlock-run exec format error`), and this subagent could not request escalation. Therefore it makes **no build/test PASS claim**. The parent agent must run the commands above, resolve any compiler/QML errors, and separately report results. Even a successful Linux build is not SteamOS hardware or streaming validation.
+The native Qt/C++ target was compiled successfully on ARM64 Ubuntu 24.04 (Android proot), using Qt 6.4.2/GCC 13.3. CTest launch-policy checks passed, and the QML application loaded with `--smoke-test` under the offscreen software backend and QML interpreter. Two QML syntax errors and missing runtime-module assumptions were found and corrected during that validation. **This is not an x86-64 binary, SteamOS hardware result or end-to-end stream test.**
+
+For this restricted host's smoke test only:
+
+```sh
+QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QV4_FORCE_INTERPRETER=1 QML_DISABLE_DISK_CACHE=1 ./steamos/build/PsRiftSteamOS --smoke-test
+```
+
+Runtime packages also include `qml6-module-qtquick-templates`, `qml6-module-qtqml` and `qml6-module-qtqml-models`. QML JIT executable memory was unavailable in proot, so interpreter mode was used rather than changing system permissions.
 
 The no-Qt test suite checks exact verified argv order, explicit consent, option/control-character rejection, IPv6/hostname inputs, native path validation, shell-metacharacter-as-data safety and registered-name parsing. SDL/QML/runtime behavior requires further tests.
 

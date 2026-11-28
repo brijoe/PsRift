@@ -54,6 +54,7 @@ public final class RealStreamActivity extends Activity implements SurfaceHolder.
     private View firstModalAction;
     private long lastAxisNavigation, lastFrames;
     private int lastQuitCode = Integer.MIN_VALUE;
+    private boolean presentationTestMode;
     private final StreamTelemetry telemetry=new StreamTelemetry();
     private final Runnable refreshTelemetry=new Runnable(){public void run(){if(!closing){updateTelemetry(telemetry.format(zh(),SystemClock.elapsedRealtime()));handler.postDelayed(this,500);}}};
     private final Runnable hideStatus=()->{if(firstFrame&&modal.isEmpty()&&!terminal)statusBar.setVisibility(View.GONE);};
@@ -74,6 +75,7 @@ public final class RealStreamActivity extends Activity implements SurfaceHolder.
     }
     @Override public void onCreate(Bundle saved){
         super.onCreate(saved);
+        presentationTestMode = io.github.brijoe.psrift.BuildConfig.DEBUG && getIntent().getBooleanExtra("presentationTestMode", false);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         immersive();
         statsVisible=getSharedPreferences("psRiftPreferences",MODE_PRIVATE).getBoolean("streamStatsVisible",false);
@@ -231,6 +233,7 @@ public final class RealStreamActivity extends Activity implements SurfaceHolder.
         if(engine!=null){engine.touch(0,0,false);engine.psButton(false);engine.touchClick(false);engine.neutralize();}
     }
     @Override public void surfaceCreated(SurfaceHolder holder){
+        if(presentationTestMode){showStatus(t("界面回归 · 未建立串流","UI regression · No stream"),false);return;}
         if(closing||terminal)return;ConsoleStore store=new ConsoleStore(this);
         if(!store.isPaired()){showResult(t("请先配对 PS5","Pair your PS5 first"),t("返回首页添加主机","Add your console from the home screen"),false);return;}
         if(started){engine.setSurface(holder.getSurface());return;}
@@ -247,7 +250,7 @@ public final class RealStreamActivity extends Activity implements SurfaceHolder.
         started=true;showStatus(t("正在连接 PS5…","Connecting to PS5…"),false);
         String picture=getSharedPreferences("psRiftPreferences",0).getString("picture","BALANCED");int width="SMOOTH".equals(picture)?1280:1920;
         byte[] registration=store.getRegistKey(),secret=store.getRpKey();
-        try{engine.start(store.getHost(),registration,secret,width,width==1280?720:1080,width==1280?10000:15000,holder.getSurface());}
+        try{engine.start(store.getHost(),registration,secret,width,width==1280?720:1080,width==1280?10000:"SHARP".equals(picture)?25000:15000,holder.getSurface());}
         finally{Arrays.fill(registration,(byte)0);Arrays.fill(secret,(byte)0);}
     }
     @Override public void surfaceChanged(SurfaceHolder holder,int format,int width,int height){if(engine!=null&&!closing&&!terminal)engine.setSurface(holder.getSurface());}

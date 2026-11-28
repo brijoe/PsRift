@@ -57,6 +57,7 @@ class ComposeHomeActivity : ComponentActivity() {
         private set
     private var refreshToken by mutableIntStateOf(0)
     private var exitRequested by mutableStateOf(false)
+    private var forgetRequested by mutableStateOf(false)
     private var moveFocus: ((FocusDirection) -> Unit)? = null
     private var lastAxisAt = 0L
     private val prefs get() = getSharedPreferences("psRiftPreferences", MODE_PRIVATE)
@@ -77,7 +78,11 @@ class ComposeHomeActivity : ComponentActivity() {
         window.navigationBarColor = android.graphics.Color.rgb(13, 22, 39)
         window.decorView.systemUiVisibility = 5894
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() { if (page != "home") navigate("home") else exitRequested = true }
+            override fun handleOnBackPressed() {
+                if (exitRequested) exitRequested = false
+                else if (forgetRequested) forgetRequested = false
+                else if (page != "home") navigate("home") else exitRequested = true
+            }
         })
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xffbbdcff), surface = Color(0xff182942), onSurface = Color(0xffedf4ff))) {
@@ -140,7 +145,9 @@ class ComposeHomeActivity : ComponentActivity() {
                 Text(t("方向键 / 左摇杆 导航     A 确认     B 返回", "D-pad / left stick Navigate     A Select     B Back"), fontSize = 11.sp, color = Color(0xff9fb5cd))
             }
         }
-        if(exitRequested) AlertDialog(onDismissRequest={exitRequested=false}, title={Text(t("退出 PsRift？", "Close PsRift?"))}, text={Text(t("不会让 PS5 待机。", "Your PS5 will stay on."))}, confirmButton={TextButton(onClick={exitRequested=false;finish()}){Text(t("退出", "Close"))}}, dismissButton={TextButton(onClick={exitRequested=false}){Text(t("取消", "Cancel"))}})
+        val exitCancel=remember { FocusRequester() }
+        LaunchedEffect(exitRequested) { if(exitRequested) exitCancel.requestFocus() }
+        if(exitRequested) AlertDialog(onDismissRequest={exitRequested=false}, title={Text(t("退出 PsRift？", "Close PsRift?"))}, text={Text(t("不会让 PS5 待机。", "Your PS5 will stay on."))}, confirmButton={TextButton(onClick={exitRequested=false;finish()}){Text(t("退出", "Close"))}}, dismissButton={TextButton(modifier=Modifier.focusRequester(exitCancel),onClick={exitRequested=false}){Text(t("取消", "Cancel"))}})
     }
     @Composable private fun Glass(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
         Column(modifier.clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(listOf(Color(0x414c769c), Color(0x373c466c)))).border(1.dp, Color(0x55c8e3fc), RoundedCornerShape(24.dp)).padding(22.dp), content=content)
@@ -185,7 +192,6 @@ class ComposeHomeActivity : ComponentActivity() {
     @Composable private fun Settings() {
         var picture by remember { mutableStateOf(prefs.getString("picture","BALANCED") ?: "BALANCED") }
         var hud by remember { mutableStateOf(prefs.getBoolean("streamStatsVisible",false)) }
-        var forget by remember { mutableStateOf(false) }
         val selectedLanguage=prefs.getString("language","system")
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical=18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Text(t("设置", "Settings"),fontSize=27.sp,fontWeight=FontWeight.Medium)
@@ -210,10 +216,12 @@ class ComposeHomeActivity : ComponentActivity() {
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 Action(t("主机与配对", "Console & pairing"),"settingsPair"){startActivity(Intent(this@ComposeHomeActivity,PairingActivity::class.java))}
                 Action(t("关于与许可", "About & licenses"),"settingsAbout"){navigate("about")}
-                Action(t("忘记主机", "Forget console"),"settingsForget"){forget=true}
+                Action(t("忘记主机", "Forget console"),"settingsForget"){forgetRequested=true}
             }
         }
-        if(forget) AlertDialog(onDismissRequest={forget=false},title={Text(t("忘记这台主机？", "Forget this console?"))},text={Text(t("只删除本机保存的配对信息，不会更改 PS5；下次需重新配对。", "Removes pairing data on this handheld only. Your PS5 is unchanged. Pair again to reconnect."))},confirmButton={TextButton(onClick={ConsoleStore(this).clear();forget=false;refreshToken++}){Text(t("忘记", "Forget"))}},dismissButton={TextButton(onClick={forget=false}){Text(t("取消", "Cancel"))}})
+        val forgetCancel=remember { FocusRequester() }
+        LaunchedEffect(forgetRequested) { if(forgetRequested) forgetCancel.requestFocus() }
+        if(forgetRequested) AlertDialog(onDismissRequest={forgetRequested=false},title={Text(t("忘记这台主机？", "Forget this console?"))},text={Text(t("只删除本机保存的配对信息，不会更改 PS5；下次需重新配对。", "Removes pairing data on this handheld only. Your PS5 is unchanged. Pair again to reconnect."))},confirmButton={TextButton(onClick={ConsoleStore(this).clear();forgetRequested=false;refreshToken++}){Text(t("忘记", "Forget"))}},dismissButton={TextButton(modifier=Modifier.focusRequester(forgetCancel),onClick={forgetRequested=false}){Text(t("取消", "Cancel"))}})
     }
     @Composable private fun Controls() {
         val devices=remember(refreshToken) { InputDevice.getDeviceIds().asList().mapNotNull { InputDevice.getDevice(it) }.filter { it.sources and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD || it.sources and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK }.joinToString("\n"){it.name} }

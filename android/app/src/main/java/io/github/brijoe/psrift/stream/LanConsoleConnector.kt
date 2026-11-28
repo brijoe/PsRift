@@ -79,7 +79,17 @@ class LanConsoleConnector(private val listener: Listener) {
                 catch (_: LinkageError) { finish(false) }
             }
             ConsoleReadyGate.Action.READY -> finish(true, true)
-            ConsoleReadyGate.Action.DIRECT -> finish(true, false)
+            ConsoleReadyGate.Action.DIRECT -> {
+                // Discovery can be filtered while authenticated unicast wake still works.
+                // Try the paired console once, then let the real session report connectivity.
+                try {
+                    DiscoveryService.wakeup(service, host, credential.toULong(), true)
+                    post { listener.onWakeRequested() }
+                    polling?.cancel(false); polling = null
+                    worker.schedule({ if (!cancelled.get()) finish(true, false) }, 6000, TimeUnit.MILLISECONDS)
+                } catch (_: Exception) { finish(false) }
+                catch (_: LinkageError) { finish(false) }
+            }
             ConsoleReadyGate.Action.TIMEOUT -> finish(false)
             else -> Unit
         }

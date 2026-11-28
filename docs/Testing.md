@@ -10,10 +10,10 @@ A runnable binary, an accepted handshake, a rendered frame, audible sound and wo
 | LAN wake | User confirmed rest-mode wake/remote use in the development sequence | PSN/WAN wake, fully powered-off console wake, all router/firmware combinations |
 | Physical controls | HAT capability was observed; D-pad key/HAT merging and input gating have focused tests | User confirmation of the complete physical D-pad/stick/trigger/touchpad path and final subjective feel |
 | Audio | Native audio output path is integrated | User-confirmed real audio quality/routing and long-duration synchronization |
-| Android UI | Earlier native-Views build passed 94 instrumentation checks; browser return had 19 synthetic device checks; native loading/OAuth parser had 12 backend checks | Those counts do not certify the rewritten Compose launcher, new Surface overlays, or the full live flow |
+| Android UI | Current candidate passed 46 bilingual Compose semantics checks and 14 isolated backend safety checks on RP6. Earlier Views94/browser19/JNI12 counts remain separate historical evidence | The strengthened D-pad/A navigation test and newly added stream-overlay presentation runner still need a completed device run; RP6 went offline before the final install |
 | Core policies | Pure-Java/JavaScript tests cover state, cancellation, input merging and parsing | Every native race, JNI memory lifetime, device-specific behavior or a formal security audit |
-| SteamOS frontend | Qt/CLI implementation and launch-policy tests exist; build results must be recorded by the current builder | No SteamOS/x86-64 handheld run, Gaming Mode test or live PS5 session has been confirmed |
-| Telemetry/performance | Native-statistics HUD and stale-aware aggregation code are being integrated for 0.3.0-preview.1 | **No current-preview performance sample or benchmark is recorded here. ADB/device access was unavailable for this round's sampling.** |
+| SteamOS frontend | Qt/C++ build succeeded on ARM64 Ubuntu proot, CTest passed, and QML loaded using software/offscreen interpreter smoke mode | No SteamOS/x86-64 handheld run, Gaming Mode test or live PS5 session has been confirmed |
+| Telemetry/performance | 60-second and 180-second passive live runs rendered real video. [Performance report](PerformanceReport.md) and [sanitized raw sample](evidence/RP6PassiveStream180.json) record measurements and failures | High-motion bitrate, thermal endurance, audible quality and input latency are unverified; observed loss/frame-gap spikes prevent a stable-playability certification |
 
 A user-confirmed earlier video/wake result remains valuable, but does not automatically pass a new release after UI, compiler, threading or lifecycle changes.
 
@@ -114,7 +114,7 @@ The current HUD reads native session statistics rather than synthetic animation 
 | Peak frame gap | Largest reported stream frame gap | Every-frame pacing proof |
 | Audio buffer low water | Reported native audio-buffer statistic | Confirmed audible glitch count or sync quality |
 
-Any “stable/watch/poor” indicator is a local heuristic, not certification. Use high-frame-rate video or equivalent controlled instrumentation for end-to-end input latency; never relabel RTT as latency. A meaningful run records warm-up, duration, thermal/battery state, profile, network conditions, dropouts and the raw metric definitions. Public results must state sample size and limitations. **No fps, decode-time, latency, temperature or battery figure is claimed for 0.3.0-preview.1 until an actual run is captured.**
+Any “stable/watch/poor” indicator is a local heuristic, not certification. Use high-frame-rate video or equivalent controlled instrumentation for end-to-end input latency; never relabel RTT as latency. A meaningful run records warm-up, duration, thermal/battery state, profile, network conditions, dropouts and the raw metric definitions. Public results must state sample size and limitations. Actual passive samples are now recorded in [PerformanceReport](PerformanceReport.md). They are not a controlled game benchmark: no temperature/battery/physical input latency claim is made, and the low-motion scene does not validate sustained target bitrate.
 
 ## Release gate
 

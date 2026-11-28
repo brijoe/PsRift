@@ -16,11 +16,14 @@ import java.util.concurrent.atomic.AtomicReference
 
 /** Discovery only. Reports protocol states, not host names/addresses/registration keys. */
 class NetworkReachabilityChecks : Instrumentation() {
-    override fun onCreate(args: Bundle?) { super.onCreate(args); start() }
+    private var expectedHost: String? = null
+    override fun onCreate(args: Bundle?) { super.onCreate(args); expectedHost=args?.getString("expectedHost"); start() }
     override fun onStart() {
         val result=Bundle()
         val host=ConsoleStore(targetContext).host
         val parts=mutableListOf<String>()
+        expectedHost?.let { parts+="Stored paired address matches user-supplied target: ${host==it}" }
+        parts+="Stored address format valid: ${android.util.Patterns.IP_ADDRESS.matcher(host).matches()}"
         try {
             DatagramSocket().use { socket ->
                 socket.soTimeout=3000

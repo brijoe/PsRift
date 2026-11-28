@@ -13,7 +13,7 @@
 
 | Platform | Implementation | Evidence and limits |
 |---|---|---|
-| **Android · ARM64** | 原生 Kotlin/Compose 启动界面；独立原生 Surface 会话页；Chiaki/Momiji JNI 音视频与输入内核 | Retroid Pocket 6、Android 13：用户确认真实出图与 LAN 待机唤醒。音频、完整实体键覆盖、当前预览版性能仍待验收。 |
+| **Android · ARM64** | 原生 Kotlin/Compose 启动界面；独立原生 Surface 会话页；Chiaki/Momiji JNI 音视频与输入内核 | Retroid Pocket 6、Android 13：用户确认真实出图与 LAN 待机唤醒。音频、完整实体键覆盖、被动视频性能已采样但有丢包/帧间隔尖峰，详见性能报告；高动态游戏仍待验收。 |
 | **SteamOS / Linux** | Qt 6 / QML 原生手柄前端，通过已核实的 Chiaki-ng CLI 启动外部串流进程 | 集成预览；配对、解码和串流输入由 Chiaki-ng 持有。没有 SteamOS/x86-64 掌机实测，不能把 ARM64 主机编译等同于 Steam Deck 兼容。 |
 | **HTML interaction study** | 可离线打开的双语交互稿与 JavaScript 会话模型 | 设计与回归工具，不连接 PS5，不是第三种串流后端。 |
 

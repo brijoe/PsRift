@@ -45,7 +45,10 @@ public final class StreamTelemetry {
         lossPercent=Float.isFinite(lossRatio)&&lossRatio>=0&&lossRatio<=1?lossRatio*100.0:Double.NaN;
         connectionRttMs=rtt>0?positive(rtt):Double.NaN;
         decodeAvgMs=positive(avgDecode);decodeMaxMs=positive(peakDecode);frameGapMs=positive(gap);audioBufferMs=positive(audio);
-        if(renderedFrames<=0){decodeAvgMs=Double.NaN;decodeMaxMs=Double.NaN;}
+        if(renderedFrames<=0){
+            fps=Double.NaN;bitrateMbps=Double.NaN;lossPercent=Double.NaN;
+            decodeAvgMs=Double.NaN;decodeMaxMs=Double.NaN;frameGapMs=Double.NaN;audioBufferMs=Double.NaN;
+        }
         if(samples==0)firstAt=nowMs;
         samples++;lastAt=nowMs;lastFrames=renderedFrames>=0?renderedFrames:-1;
         if(Double.isFinite(fps)){fpsSamples++;fpsTotal+=fps;minFps=Math.min(minFps,fps);maxFps=Math.max(maxFps,fps);}
