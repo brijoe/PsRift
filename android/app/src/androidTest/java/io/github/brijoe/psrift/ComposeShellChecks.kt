@@ -48,6 +48,26 @@ class ComposeShellChecks : Instrumentation() {
         }
     }
     private fun key(code: Int) { ui { activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code)); activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code)) } }
+    private fun dialogFlag(name: String): Boolean {
+        val field=ComposeHomeActivity::class.java.getDeclaredField(name+"\$delegate");field.isAccessible=true
+        return (field.get(activity) as androidx.compose.runtime.State<*>).value as Boolean
+    }
+    private fun hardwareKey(code: Int) { sendKeyDownUpSync(code); waitForIdleSync(); Thread.sleep(180) }
+    private fun touchAction(id: String) {
+        var x=0f;var y=0f
+        ui {
+            val node=nodes().first { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(id)==true }
+            val offset=IntArray(2);composeView(activity.window.decorView)!!.getLocationOnScreen(offset)
+            x=node.boundsInRoot.center.x+offset[0];y=node.boundsInRoot.center.y+offset[1]
+        }
+        val at=android.os.SystemClock.uptimeMillis()
+        for(action in listOf(android.view.MotionEvent.ACTION_DOWN,android.view.MotionEvent.ACTION_UP)) {
+            val event=android.view.MotionEvent.obtain(at,android.os.SystemClock.uptimeMillis(),action,x,y,0)
+            event.source=android.view.InputDevice.SOURCE_TOUCHSCREEN
+            try { sendPointerSync(event) } finally {event.recycle()}
+        }
+        waitForIdleSync();Thread.sleep(200)
+    }
     private fun snapshot(name: String) { ui {
         val view=activity.window.decorView
         val image=android.graphics.Bitmap.createBitmap(view.width,view.height,android.graphics.Bitmap.Config.ARGB_8888)
@@ -83,11 +103,25 @@ class ComposeShellChecks : Instrumentation() {
                 action("picture-SMOOTH"); check(prefs.getString("picture","") == "SMOOTH", "picture saved")
                 action("picture-BALANCED"); action("statsDefault"); check(prefs.getBoolean("streamStatsVisible",false) != hud, "HUD preference toggled")
                 action("statsDefault")
+                action("settingsForget")
+                ui { check(dialogFlag("forgetRequested"),"forget dialog open"); check(activity.focusedActionId=="forgetCancel","forget defaults to cancel") }
+                hardwareKey(KeyEvent.KEYCODE_BUTTON_A)
+                ui { check(!dialogFlag("forgetRequested"),"A cancels without removing pairing") }
                 action("settingsAbout"); ui { check(activity.page == "about", "about page") }
                 key(KeyEvent.KEYCODE_BUTTON_B); ui { check(activity.page == "home", "B returns home") }
                 action("homeSettings"); action("settingsControls"); key(KeyEvent.KEYCODE_BUTTON_X)
                 ui { check(activity.inputText.contains("KEYCODE_BUTTON_X"), "input readout") }
                 key(KeyEvent.KEYCODE_BUTTON_B); ui { check(activity.page == "home", "controls returns home") }
+                touchAction("homeSettings")
+                ui { check(activity.page=="settings","touch opens settings") }
+                key(KeyEvent.KEYCODE_BUTTON_B)
+                key(KeyEvent.KEYCODE_DPAD_RIGHT); key(KeyEvent.KEYCODE_BUTTON_A)
+                ui { check(activity.page=="settings","gamepad navigation resumes after touch") }
+                key(KeyEvent.KEYCODE_BUTTON_B)
+                key(KeyEvent.KEYCODE_BUTTON_B)
+                ui { check(dialogFlag("exitRequested"),"exit dialog open"); check(activity.focusedActionId=="exitCancel","exit defaults to cancel") }
+                hardwareKey(KeyEvent.KEYCODE_BUTTON_B)
+                ui { check(!dialogFlag("exitRequested")&&!activity.isFinishing,"B cancels exit") }
             }
             result.putString("stream", "PASS: $checks bilingual Compose semantics checks. No network, console commands or credential reads. Physical gamepad navigation remains manual.\n")
         } catch (e: Throwable) { exit=1; result.putString("stream", "FAIL after $checks Compose checks: ${e.javaClass.simpleName}: ${e.message?.take(160)}\n") }
