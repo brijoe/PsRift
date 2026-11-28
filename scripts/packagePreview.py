@@ -14,18 +14,19 @@ import tarfile
 parser = argparse.ArgumentParser()
 parser.add_argument('--version', required=True)
 parser.add_argument('--apk', type=Path, required=True)
+parser.add_argument('--output', type=Path, help='New output directory; existing directories are never overwritten')
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 commit = subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip()
 version = args.version
 if not __import__('re').fullmatch(r'[A-Za-z0-9.]+(?:-[A-Za-z0-9.]+)*', version):
     raise SystemExit('Unsafe version')
-destination = root/'dist'/version
+destination = args.output.resolve() if args.output else root/'dist'/version
 destination.mkdir(parents=True,exist_ok=False)
 name = f'PsRift-{version}'
 apk = destination/(name+'-android-arm64-debug.apk')
 shutil.copyfile(args.apk,apk)
-manifest={'version':version,'sourceCommit':commit,'androidSigningClass':'debug','nativeRebuilt':False,'components':[]}
+manifest={'version':version,'sourceCommit':commit,'androidSigningClass':'debug','nativeRebuilt':False,'components':[],'excludedMachineLocalFiles':[]}
 source = destination/(name+'-source-with-submodules.tar.gz')
 
 def add_git_archive(out, repo, prefix):
@@ -33,6 +34,10 @@ def add_git_archive(out, repo, prefix):
     with tarfile.open(fileobj=io.BytesIO(data)) as archive:
         for info in archive:
             if info.isdir(): continue
+            leaf=Path(info.name).name
+            if leaf == 'local.properties' or leaf == '.env' or leaf.startswith('.env.') or leaf.endswith(('.keystore','.jks')):
+                manifest['excludedMachineLocalFiles'].append(prefix+'/'+info.name)
+                continue
             if info.isfile():
                 content=archive.extractfile(info)
                 info.name=prefix+'/'+info.name
