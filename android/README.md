@@ -1,6 +1,12 @@
 # PsRift Android / 原生掌机客户端
 
-## Current: 0.2.0-lan-dev
+## Current: 0.2.1-login-dev
+
+Sign-in uses a user-selected external browser with Custom Tabs support. The browser toolbar ✓ and overflow “Finish sign-in” action return the current page through an explicit PendingIntent; PsRift validates the Sony redirect/state and retrieves the Account ID. This is one final user click, not a promise of Sony automatically opening third-party apps. No browser brand is hardcoded. Enabled HTTPS handlers exposing the standard Custom Tabs service are offered; the system default is preferred in the list, and the user's choice is saved. A removed/disabled browser requires re-selection. A standard-browser mode is available only after an explicit warning that manual URL return is required.
+
+The advertised service is a capability signal, not proof of each browser's action-button implementation. Only the target handheld's installed provider has been exercised; other vendors remain unverified. Passwords and browser cookies stay in the browser. No clipboard polling or official-app credential access is used. Details: [browser compatibility](../docs/浏览器登录兼容性.md).
+
+## Backend baseline: 0.2.0-lan-dev
 
 Real LAN pairing and Chiaki/Momiji streaming backend are now integrated. See [the integration and validation notes](../docs/真实串流接入.md). `INTERNET` permission is now present. Sony sign-in uses the external browser; paired credentials are encrypted with Android Keystore. The native ARM64 library is verified from the upstream release, not rebuilt on this ARM64 host. Root `COPYING` applies.
 

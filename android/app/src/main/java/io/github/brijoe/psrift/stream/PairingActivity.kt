@@ -60,6 +60,7 @@ class PairingActivity : Activity() {
     private lateinit var consoleStep: LinearLayout
     private lateinit var stepTitle: TextView
     private lateinit var loginButton: Button
+    private lateinit var manualReturn: LinearLayout
     private var pairingStep = 0
     private lateinit var discovery: LanDiscovery
     private lateinit var hostChoices: LinearLayout
@@ -86,6 +87,9 @@ class PairingActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         store = ConsoleStore(this)
+        pendingState = savedInstanceState?.getString("pendingSonyState")
+        stateCreatedAt = savedInstanceState?.getLong("sonyStateCreatedAt", 0L) ?: 0L
+        if (!hasPendingSignIn()) pendingState = null
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
         val root = LinearLayout(this).apply {
@@ -155,8 +159,15 @@ class PairingActivity : Activity() {
             parent.addView(this, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(6) }); controls.add(this)
         }
         loginButton = button(accountStep, t("在浏览器登录 Sony  ↗", "Sign in with Sony  ↗")) { beginSignIn() }
-        redirectInput = input(accountStep, t("登录成功后，粘贴浏览器地址栏的完整网址", "After sign-in, paste the complete URL from the address bar"), InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS, 8192)
-        button(accountStep, t("读取账号并继续", "Read account & continue")) { finishSignIn() }
+        button(accountStep, t("选择或切换浏览器", "Choose or change browser")) { chooseBrowser(false) }
+        label(accountStep, t("登录后点浏览器右上角 ✓ 或菜单中的“完成登录”，即可返回。", "After signing in, tap ✓ or “Finish sign-in” in the browser menu to return."))
+        manualReturn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        button(accountStep, t("浏览器没有完成按钮？", "No finish button in your browser?")) {
+            manualReturn.visibility = if (manualReturn.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }
+        accountStep.addView(manualReturn)
+        redirectInput = input(manualReturn, t("备用：粘贴登录成功网址", "Fallback: paste the success URL"), InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS, 8192)
+        button(manualReturn, t("读取账号并继续", "Read account & continue")) { finishSignIn() }
         button(accountStep, t("已有 Account ID？手动输入", "Already have an Account ID?")) {
             val manual = EditText(this).apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS; isSaveEnabled = false; setSingleLine(true) }
             android.app.AlertDialog.Builder(this).setTitle("Account ID · Base64").setView(manual)
@@ -205,6 +216,34 @@ class PairingActivity : Activity() {
         account.fill(0)
         setContentView(root)
         showStep(if (hasAccount) 1 else 0)
+        val incoming = intent
+        if (incoming?.action == BrowserSignIn.RETURN_ACTION) {
+            val returnedUrl = incoming.dataString
+            setIntent(Intent(this, PairingActivity::class.java))
+            handleBrowserReturn(returnedUrl)
+        }
+    }
+
+    override fun onNewIntent(incoming: Intent) {
+        super.onNewIntent(incoming)
+        val action = incoming.action
+        val returnedUrl = incoming.dataString
+        setIntent(Intent(this, PairingActivity::class.java)) // Never retain an authorization URL on the Activity.
+        if (action == BrowserSignIn.RETURN_ACTION) handleBrowserReturn(returnedUrl)
+    }
+
+    override fun onSaveInstanceState(out: Bundle) {
+        // State is an anti-CSRF nonce, not an authorization code or token.
+        if (hasPendingSignIn()) {
+            out.putString("pendingSonyState", pendingState)
+            out.putLong("sonyStateCreatedAt", stateCreatedAt)
+        }
+        super.onSaveInstanceState(out)
+    }
+
+    private fun hasPendingSignIn(): Boolean {
+        val age = android.os.SystemClock.elapsedRealtime() - stateCreatedAt
+        return pendingState != null && age in 0..600000L
     }
 
     private fun showStep(step: Int) {
@@ -261,26 +300,87 @@ class PairingActivity : Activity() {
 
     private fun beginSignIn() {
         if (busy) return
+        val choice = getSharedPreferences("psRiftPreferences", MODE_PRIVATE).getString("signInBrowser", null)
+        val browsers = BrowserSignIn.supportedBrowsers(this)
+        if (choice == "system") { confirmManualBrowser(); return }
+        if (choice != null && browsers.any { it.packageName == choice }) { launchSignIn(choice); return }
+        chooseBrowser(true)
+    }
+
+    private fun chooseBrowser(launchAfterSelection: Boolean) {
+        if (busy) return
+        val browsers = BrowserSignIn.supportedBrowsers(this)
+        val labels = browsers.map {
+            it.label + if (it.systemDefault) t(" · 系统默认", " · System default") else ""
+        } + t("普通系统浏览器 · 需手动回传", "Standard browser · Manual return")
+        android.app.AlertDialog.Builder(this)
+            .setTitle(t("选择登录浏览器", "Choose sign-in browser"))
+            .setItems(labels.toTypedArray()) { _, index ->
+                if (index == browsers.size) confirmManualBrowser(launchAfterSelection)
+                else {
+                    val selected = browsers[index].packageName
+                    getSharedPreferences("psRiftPreferences", MODE_PRIVATE).edit().putString("signInBrowser", selected).apply()
+                    if (launchAfterSelection) launchSignIn(selected)
+                    else status.text = t("已选择：", "Selected: ") + browsers[index].label
+                }
+            }.setNegativeButton(t("取消", "Cancel"), null).show()
+    }
+
+    private fun confirmManualBrowser(launchAfterSelection: Boolean = true) {
+        android.app.AlertDialog.Builder(this)
+            .setTitle(t("此方式不能一键回传", "Manual return required"))
+            .setMessage(t("普通浏览器不提供完成按钮。登录后需要复制成功网址回到此处，或改选上方支持完成按钮的浏览器。", "A standard browser cannot provide the finish action. You will need to copy the success URL back here, or choose a browser supporting the finish action."))
+            .setPositiveButton(t("使用备用方式", "Use fallback")) { _, _ ->
+                getSharedPreferences("psRiftPreferences", MODE_PRIVATE).edit().putString("signInBrowser", "system").apply()
+                if (launchAfterSelection) launchSignIn(null)
+                else status.text = t("已选择普通系统浏览器，需要手动回传。", "Standard browser selected. Manual return is required.")
+            }.setNegativeButton(t("取消", "Cancel"), null).show()
+    }
+
+    private fun launchSignIn(browserPackage: String?) {
+        if (busy) return
         val state = PsnAuth.newState()
         pendingState = state
         stateCreatedAt = android.os.SystemClock.elapsedRealtime()
         redirectInput.setText("")
         try {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PsnAuth.loginUrl(state))).addCategory(Intent.CATEGORY_BROWSABLE))
-            status.text = t("在 Sony 页面登录，随后返回并粘贴成功网址。", "Sign in on Sony, then return and paste the success URL.")
+            startActivity(BrowserSignIn.createIntent(this, PsnAuth.loginUrl(state), t("完成登录", "Finish sign-in"), browserPackage))
+            manualReturn.visibility = if (browserPackage == null) View.VISIBLE else View.GONE
+            status.text = if (browserPackage != null) t("登录成功后，点浏览器 ✓ 或菜单里的“完成登录”。没有按钮可切换浏览器。", "After signing in, tap ✓ or “Finish sign-in”. If missing, choose another browser.")
+                else t("备用方式：完成登录后复制成功网址，回到此处粘贴。", "Fallback: after sign-in, copy the success URL and paste it here.")
         } catch (_: ActivityNotFoundException) {
             pendingState = null
-            status.text = t("未找到浏览器。", "No browser available.")
+            getSharedPreferences("psRiftPreferences", MODE_PRIVATE).edit().remove("signInBrowser").apply()
+            status.text = t("所选浏览器不可用，请重新选择。", "Selected browser unavailable. Choose again.")
+        } catch (_: IllegalArgumentException) {
+            pendingState = null
+            getSharedPreferences("psRiftPreferences", MODE_PRIVATE).edit().remove("signInBrowser").apply()
+            status.text = t("所选浏览器已不可用，请切换浏览器。", "Selected browser is no longer available. Choose another.")
         } catch (_: SecurityException) { pendingState = null; status.text = safeError() }
     }
     private fun finishSignIn() {
-        if (busy) return
-        val state = pendingState
         val pasted = redirectInput.text.toString()
         redirectInput.setText("")
-        val code = if (state != null && android.os.SystemClock.elapsedRealtime() - stateCreatedAt <= 600000L) PsnAuth.codeFromRedirect(pasted, state) else null
-        pendingState = null // Single use, including validation failure.
-        if (code == null) { status.text = t("网址或登录状态不匹配，请重新登录。", "URL or sign-in state mismatch. Start sign-in again."); return }
+        handleBrowserReturn(pasted)
+    }
+
+    private fun handleBrowserReturn(returnedUrl: String?) {
+        if (busy) return // Duplicate callback while an accepted code is being exchanged.
+        val state = pendingState
+        if (!hasPendingSignIn() || state == null) {
+            pendingState = null
+            status.text = t("登录已过期，请重新点登录 Sony。", "Sign-in expired. Start Sony sign-in again.")
+            return
+        }
+        val code = returnedUrl?.let { PsnAuth.codeFromRedirect(it, state) }
+        if (code == null) {
+            // A toolbar click before Sony's redirect must not destroy the valid pending attempt.
+            status.text = t("尚未收到登录结果。完成 Sony 登录后再点“完成登录”。", "No sign-in result yet. Complete Sony sign-in, then tap “Finish sign-in”.")
+            return
+        }
+        pendingState = null // Consume a validated authorization code only once.
+        BrowserSignIn.cancelReturn(this)
+        redirectInput.setText("")
         val token = newEpoch()
         setBusy(true, t("正在读取 Account ID…", "Reading Account ID…"))
         submit {
@@ -388,7 +488,7 @@ class PairingActivity : Activity() {
         if (::pinInput.isInitialized) pinInput.setText("")
         if (::redirectInput.isInitialized) redirectInput.setText("")
     }
-    private fun cancelAndFinish() { cancelWork(); setResult(RESULT_CANCELED); finish() }
+    private fun cancelAndFinish() { BrowserSignIn.cancelReturn(this); cancelWork(); setResult(RESULT_CANCELED); finish() }
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode == KeyEvent.KEYCODE_BUTTON_B) {
             if (event.action == KeyEvent.ACTION_UP) cancelAndFinish()

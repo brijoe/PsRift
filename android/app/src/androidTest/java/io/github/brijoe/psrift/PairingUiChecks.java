@@ -33,8 +33,8 @@ public final class PairingUiChecks extends Instrumentation {
                     if(!primary.isShown()||!primary.getGlobalVisibleRect(visible)||visible.height()<primary.getHeight()*0.9f)
                         throw new AssertionError("Primary pairing action is clipped or hidden");
                     android.view.View redirect=(android.view.View)field(target,"redirectInput");
-                    if(step==0&&(!redirect.getGlobalVisibleRect(visible)||visible.height()<redirect.getHeight()*0.9f))
-                        throw new AssertionError("Redirect input is clipped or hidden");
+                    if(step==0&&redirect.isShown())
+                        throw new AssertionError("Manual redirect fallback must be hidden by default");
                 }catch(Throwable e){failure.set(e);}
             });
             if(failure.get()!=null)throw new AssertionError(failure.get());

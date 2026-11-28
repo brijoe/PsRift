@@ -2,9 +2,11 @@
 
 A handheld-first PS5 streaming client for Android and SteamOS, focused on intuitive UI, gamepad navigation, and Chinese/English support. **Android LAN development build: real Chiaki/Momiji backend integrated; live PS5 pairing, video/audio and controller validation are pending. SteamOS remains planned.**
 
-面向 **Android 掌机与 SteamOS 掌机**的 PS5 Remote Play 项目。Android `0.2.0-lan-dev` 已接入真实 Chiaki/Momiji 内核，包含 Sony 浏览器登录取得 Account ID、局域网配对、原生音视频与手柄回传接口；**主机真实配对/出图/音频/输入尚待验证，不能将内核加载测试视作串流成功。**
+面向 **Android 掌机与 SteamOS 掌机**的 PS5 Remote Play 项目。Android `0.2.1-login-dev` 已接入真实 Chiaki/Momiji 内核，包含 Sony 浏览器登录取得 Account ID、局域网配对、原生音视频与手柄回传接口；**主机真实配对/出图/音频/输入尚待验证，不能将内核加载测试视作串流成功。**
 
-[真实串流接入与测试边界](docs/真实串流接入.md) · [AGPLv3 与附加许可](COPYING)
+[真实串流接入与测试边界](docs/真实串流接入.md) · [浏览器登录兼容性](docs/浏览器登录兼容性.md) · [AGPLv3 与附加许可](COPYING)
+
+登录不依赖Chrome品牌：可选择本机声明支持Custom Tabs的HTTPS浏览器，登录后点工具栏✓或“完成登录”返回PsRift。普通浏览器使用前会明确提示手动备用回传限制。19项掌机合成回传检查与12项浏览器能力策略检查通过；真实Sony授权交换仍待用户验证。
 
 ## Android 原生测试版
 

@@ -69,7 +69,7 @@
     <string name="refresh_devices">Refresh device list</string>
     <string name="release_note">The demo stops when the app leaves the foreground.</string>
     <string name="about_title">About PsRift</string>
-    <string name="about_note">PsRift 0.2.0 · LAN development build
+    <string name="about_note">PsRift 0.2.1 · Browser sign-in development build
 H.264 video, audio and gamepad via the Chiaki/Momiji native backend. Live streaming requires console pairing.</string>
     <string name="picture_title">Picture</string>
     <string name="picture_smooth">Smooth · 720p</string>
