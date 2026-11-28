@@ -24,6 +24,8 @@ import io.github.brijoe.psrift.R;
 /** Real LAN session screen. Never starts a simulated backend. */
 public final class RealStreamActivity extends Activity implements SurfaceHolder.Callback {
     private NativeStreamEngine engine;
+    private LanConsoleConnector connector;
+    private boolean consoleReady;
     private final StreamInputGate inputGate = new StreamInputGate();
     private boolean restConfirmOpen;
     private TextView status;
@@ -83,6 +85,21 @@ public final class RealStreamActivity extends Activity implements SurfaceHolder.
         ConsoleStore store=new ConsoleStore(this);
         if(!store.isPaired()){status.setText(t("请先配对 PS5","Pair your PS5 first"));return;}
         if(started){engine.setSurface(holder.getSurface());return;}
+        if(!consoleReady){
+            if(connector!=null)return;
+            connector=new LanConsoleConnector(new LanConsoleConnector.Listener(){
+                public void onChecking(){if(!closing)status.setText(t("正在检查主机状态…","Checking console…"));}
+                public void onWakeRequested(){if(!closing)status.setText(t("已发送唤醒请求 · 等待 PS5","Wake request sent · Waiting for PS5"));}
+                public void onReady(boolean confirmed){if(!closing){consoleReady=true;if(video.getHolder().getSurface().isValid())surfaceCreated(video.getHolder());}}
+                public void onFailure(){if(!closing){status.setText(t("主机尚未就绪","Console not ready"));
+                    new AlertDialog.Builder(RealStreamActivity.this).setTitle(t("未能唤醒 PS5","Could not wake PS5"))
+                        .setMessage(t("检查主机待机联网、允许网络开机设置；完全关机不能唤醒。","Enable internet access and network power-on in rest mode. A fully powered-off console cannot wake."))
+                        .setPositiveButton(t("返回","Back"),(d,w)->finish()).setCancelable(false).show();}}
+            });
+            byte[] wakeKey=store.getRegistKey();
+            try{connector.prepare(store.getHost(),wakeKey);}finally{java.util.Arrays.fill(wakeKey,(byte)0);}
+            return;
+        }
         started=true;
         String picture=getSharedPreferences("psRiftPreferences",0).getString("picture","BALANCED");
         int width="SMOOTH".equals(picture)?1280:1920;
@@ -160,6 +177,6 @@ public final class RealStreamActivity extends Activity implements SurfaceHolder.
     }
     @Override public void onBackPressed(){openMenu();}
     @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);inputGate.setFocused(focus);if(!focus&&engine!=null){selectHeld=false;optionsHeld=false;engine.neutralize();}}
-    @Override protected void onPause(){super.onPause();inputGate.stop();if(engine!=null){closing=true;engine.neutralize();engine.stop(false);}if(!isFinishing())finish();}
-    @Override protected void onDestroy(){handler.removeCallbacksAndMessages(null);if(engine!=null)engine.dispose();super.onDestroy();}
+    @Override protected void onPause(){super.onPause();inputGate.stop();if(connector!=null)connector.close();if(engine!=null){closing=true;engine.neutralize();engine.stop(false);}if(!isFinishing())finish();}
+    @Override protected void onDestroy(){handler.removeCallbacksAndMessages(null);if(connector!=null)connector.close();if(engine!=null)engine.dispose();super.onDestroy();}
 }

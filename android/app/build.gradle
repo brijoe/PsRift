@@ -14,8 +14,8 @@ android {
         applicationId 'io.github.brijoe.psrift'
         minSdk 26
         targetSdk 33
-        versionCode 6
-        versionName '0.2.2-input-fix'
+        versionCode 7
+        versionName '0.2.3-lan-wake'
         ndk { abiFilters 'arm64-v8a' }
         testInstrumentationRunner providers.gradleProperty('psRiftTestRunner').getOrElse('io.github.brijoe.psrift.NativeBackendChecks')
     }
