@@ -1,11 +1,25 @@
-# PalmPlay（暂定名）
+# PsRift · PS游隙
+
+A handheld-first PS5 streaming client for Android and SteamOS, focused on intuitive UI, gamepad navigation, and Chinese/English support. **In development: the current build is an interaction prototype and architecture scaffold, not a working PS5 streaming client.**
 
 面向 **Android 掌机与 SteamOS 掌机**的 PS5 Remote Play 项目。状态：调研方案 + UI 交互对齐稿 v1，**尚无真实串流实现、APK 或原生客户端**。
 
+## Source & validation
+
+- `core/`: experimental JavaScript interaction model, bilingual messages and input handling. Not yet wired into the HTML prototype or a native client.
+- `adapters/`: native bridge contracts only; Android and SteamOS implementations are not provided yet.
+- `ui/`: standalone bilingual HTML prototype, screenshots and Playwright checks.
+- `docs/`: research, UX specification and implementation boundaries.
+
+Run `npm test` for the current core tests. To check the prototype, run `npm --prefix ui ci`, `npx --prefix ui playwright install chromium --only-shell`, then `node ui/verify.cjs`. Browser system dependencies may be required. Hardware gamepad and native streaming remain untested.
+
+Not affiliated with or endorsed by Sony Interactive Entertainment.
+
+
 ## 先看交互稿
 
-- [可点击双语原型](ui/PalmPlay-交互稿-v1.html)：浏览器打开，支持中英切换、键盘和标准 Gamepad API 导航（手柄未真机验证）。
-- [四屏总览](ui/previews/PalmPlay-UI-overview.png)：首页、连接、快捷面板、退出。
+- [可点击双语原型](ui/PsRift-交互稿-v1.html)：浏览器打开，支持中英切换、键盘和标准 Gamepad API 导航（手柄未真机验证）。
+- [四屏总览](ui/previews/PsRift-UI-overview.png)：首页、连接、快捷面板、退出。
 - [英文首页](ui/previews/home-en.png)。
 - [使用与评审说明](ui/交互稿说明.md)。
 
