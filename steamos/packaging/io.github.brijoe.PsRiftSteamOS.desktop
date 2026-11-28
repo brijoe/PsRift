@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=PsRift SteamOS Launcher Preview
+Name[zh_CN]=PsRift SteamOS 启动器预览
+Comment=Native launcher for a separately installed Chiaki-ng backend
+Comment[zh_CN]=启动独立安装的 Chiaki-ng；非完整串流客户端
+Exec=PsRiftSteamOS
+Terminal=false
+Categories=Game;Network;
+StartupNotify=true

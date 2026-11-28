@@ -1,5 +1,6 @@
 plugins {
     id 'com.android.application'
+    id 'org.jetbrains.kotlin.plugin.compose'
 }
 
 android {
@@ -14,8 +15,8 @@ android {
         applicationId 'io.github.brijoe.psrift'
         minSdk 26
         targetSdk 33
-        versionCode 7
-        versionName '0.2.3-lan-wake'
+        versionCode 8
+        versionName '0.3.0-preview.1'
         ndk { abiFilters 'arm64-v8a' }
         testInstrumentationRunner providers.gradleProperty('psRiftTestRunner').getOrElse('io.github.brijoe.psrift.NativeBackendChecks')
     }
@@ -25,9 +26,18 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 
+    buildFeatures { compose true; buildConfig true }
+
     buildTypes {
         release {
             minifyEnabled false
         }
     }
+}
+
+dependencies {
+    implementation 'androidx.activity:activity-compose:1.13.0'
+    implementation 'androidx.compose.ui:ui-android:1.13.0-beta01'
+    implementation 'androidx.compose.foundation:foundation-android:1.13.0-beta01'
+    implementation 'androidx.compose.material3:material3-android:1.5.0-beta01'
 }

@@ -14,6 +14,7 @@ import com.metallic.chiaki.lib.CreateError
 import com.metallic.chiaki.lib.LoginPinRequestEvent
 import com.metallic.chiaki.lib.QuitEvent
 import com.metallic.chiaki.lib.Session
+import com.metallic.chiaki.lib.StreamStats
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.ScheduledThreadPoolExecutor
@@ -35,12 +36,23 @@ class NativeStreamEngine(private val listener: Listener) {
         fun onUnavailable()
     }
 
+    interface StatsListener {
+        /** Native sampled counters. pingMs is handshake RTT, not continuous ping or input latency. */
+        fun onStats(stats: StreamStats)
+    }
+
+    @Volatile private var statsListener: StatsListener? = null
+    fun setStatsListener(value: StatsListener?) = synchronized(apiLock) {
+        if (!disposed.get()) statsListener = value
+    }
+
     private class Running(val generation: Long, val session: Session) {
         val quitting = AtomicBoolean(false)
         @Volatile var quit: Pair<Int, Boolean>? = null
         var connected = false
         var lastFrames = -1L
         var poll: ScheduledFuture<*>? = null
+        var connectTimeout: ScheduledFuture<*>? = null
         var input = ControllerState()
         val dpad = DpadState()
         var finger: UByte? = null
@@ -48,6 +60,9 @@ class NativeStreamEngine(private val listener: Listener) {
         var digitalRightTrigger = false
         var analogLeftTrigger = 0
         var analogRightTrigger = 0
+        val deviceButtons = mutableMapOf<Int, UInt>()
+        val leftTriggerDevices = mutableSetOf<Int>()
+        val rightTriggerDevices = mutableSetOf<Int>()
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -56,7 +71,11 @@ class NativeStreamEngine(private val listener: Listener) {
     private val apiLock = Any()
     private val worker = ScheduledThreadPoolExecutor(1) { task ->
         Thread(task, "PsRiftNativeStream").apply { isDaemon = true }
-    }.apply { removeOnCancelPolicy = true }
+    }.apply {
+        removeOnCancelPolicy = true
+        setExecuteExistingDelayedTasksAfterShutdownPolicy(false)
+        setContinueExistingPeriodicTasksAfterShutdownPolicy(false)
+    }
     // Accessed only by worker. JNI event callbacks only set atomic/volatile event fields.
     private var running: Running? = null
 
@@ -93,11 +112,18 @@ class NativeStreamEngine(private val listener: Listener) {
                             is ConnectedEvent -> submit {
                                 if (isRunning(current)) {
                                     current.connected = true
+                                    current.connectTimeout?.cancel(false)
+                                    current.connectTimeout = null
                                     post(id) { if (!current.quitting.get()) listener.onConnected() }
                                 }
                             }
-                            is LoginPinRequestEvent -> post(id) {
-                                if (!current.quitting.get()) listener.onLoginPinRequested(event.pinIncorrect)
+                            is LoginPinRequestEvent -> submit {
+                                if (isRunning(current)) {
+                                    // Human PIN entry must not expire under the transport handshake watchdog.
+                                    current.connectTimeout?.cancel(false)
+                                    current.connectTimeout = null
+                                    post(id) { if (!current.quitting.get()) listener.onLoginPinRequested(event.pinIncorrect) }
+                                }
                             }
                             is QuitEvent -> {
                                 current.quit = event.reason.value to event.reason.isError
@@ -120,8 +146,16 @@ class NativeStreamEngine(private val listener: Listener) {
                     if (!error.isSuccess) {
                         closeRunning(false)
                         post(id) { listener.onQuit(-error.value.coerceAtLeast(1), true) }
-                    } else {
+                    } else if (isRunning(current)) {
+                        current.connectTimeout = worker.schedule({
+                            if (isRunning(current) && !current.connected) {
+                                closeRunning(false)
+                                post(id) { listener.onQuit(ERROR_CONNECTION_TIMEOUT, true) }
+                            }
+                        }, 40, TimeUnit.SECONDS)
                         current.poll = worker.scheduleWithFixedDelay({ pollStats(current) }, 0, 500, TimeUnit.MILLISECONDS)
+                    } else {
+                        closeRunning(false)
                     }
                 } catch (_: LinkageError) {
                     if (context != null && running === context) closeRunning(false)
@@ -156,6 +190,8 @@ class NativeStreamEngine(private val listener: Listener) {
         synchronized(apiLock) {
             if (!disposed.compareAndSet(false, true)) return
             generation.incrementAndGet()
+            statsListener = null
+            main.removeCallbacksAndMessages(null)
             submit { closeRunning(false) }
             // Already queued teardown runs; later public submissions and UI callbacks are rejected.
             worker.shutdown()
@@ -171,8 +207,14 @@ class NativeStreamEngine(private val listener: Listener) {
 
     fun keyFromDevice(keyCode: Int, down: Boolean, deviceId: Int) = operate { context ->
         when (keyCode) {
-            KeyEvent.KEYCODE_BUTTON_L2 -> context.digitalLeftTrigger = down
-            KeyEvent.KEYCODE_BUTTON_R2 -> context.digitalRightTrigger = down
+            KeyEvent.KEYCODE_BUTTON_L2 -> {
+                if (down) context.leftTriggerDevices.add(deviceId) else context.leftTriggerDevices.remove(deviceId)
+                context.digitalLeftTrigger = context.leftTriggerDevices.isNotEmpty()
+            }
+            KeyEvent.KEYCODE_BUTTON_R2 -> {
+                if (down) context.rightTriggerDevices.add(deviceId) else context.rightTriggerDevices.remove(deviceId)
+                context.digitalRightTrigger = context.rightTriggerDevices.isNotEmpty()
+            }
             else -> {
                 val mask = buttonMask(keyCode)
                 if (mask == 0U) return@operate
@@ -180,7 +222,10 @@ class NativeStreamEngine(private val listener: Listener) {
                     context.dpad.key(deviceId, mask.toInt(), down)
                     mergeDpad(context)
                 } else {
-                    context.input.buttons = if (down) context.input.buttons or mask else context.input.buttons and mask.inv()
+                    val previous = context.deviceButtons[deviceId] ?: 0U
+                    val next = if (down) previous or mask else previous and mask.inv()
+                    if (next == 0U) context.deviceButtons.remove(deviceId) else context.deviceButtons[deviceId] = next
+                    mergeDeviceButtons(context)
                 }
             }
         }
@@ -207,8 +252,28 @@ class NativeStreamEngine(private val listener: Listener) {
 
     fun removeInputDevice(deviceId: Int) = operate { context ->
         context.dpad.removeDevice(deviceId)
+        context.deviceButtons.remove(deviceId)
+        context.leftTriggerDevices.remove(deviceId)
+        context.rightTriggerDevices.remove(deviceId)
+        context.digitalLeftTrigger = context.leftTriggerDevices.isNotEmpty()
+        context.digitalRightTrigger = context.rightTriggerDevices.isNotEmpty()
+        // The legacy axes API has no device ID. Neutralize its snapshot on detach rather than
+        // leave a removed device's stick/trigger latched. Other live devices re-report on move.
+        context.input.leftX = 0; context.input.leftY = 0
+        context.input.rightX = 0; context.input.rightY = 0
+        context.analogLeftTrigger = 0; context.analogRightTrigger = 0
+        mergeDeviceButtons(context)
         mergeDpad(context)
+        updateTriggers(context)
         sendInput(context)
+    }
+
+    private fun mergeDeviceButtons(context: Running) {
+        val physicalMask = (0xffffU and DpadState.MASK.toUInt().inv()) and
+            (ControllerState.BUTTON_PS or ControllerState.BUTTON_TOUCHPAD).inv()
+        var pressed = 0U
+        context.deviceButtons.values.forEach { pressed = pressed or it }
+        context.input.buttons = (context.input.buttons and physicalMask.inv()) or (pressed and physicalMask)
     }
 
     private fun mergeDpad(context: Running) {
@@ -256,7 +321,12 @@ class NativeStreamEngine(private val listener: Listener) {
     private fun pollStats(context: Running) {
         if (!isRunning(context)) return
         try {
-            val frames = context.session.getStats()?.framesRendered ?: return
+            val stats = context.session.getStats() ?: return
+            val subscriber = statsListener
+            if (subscriber != null) post(context.generation) {
+                if (!context.quitting.get() && statsListener === subscriber) subscriber.onStats(stats)
+            }
+            val frames = stats.framesRendered
             if (frames >= 0 && frames != context.lastFrames) {
                 context.lastFrames = frames
                 post(context.generation) { if (!context.quitting.get()) listener.onFrameStats(frames) }
@@ -296,13 +366,19 @@ class NativeStreamEngine(private val listener: Listener) {
         running = null
         context.quitting.set(true)
         context.poll?.cancel(false)
+        context.poll = null
+        context.connectTimeout?.cancel(false)
+        context.connectTimeout = null
+        // Detach callbacks before stop/join. The native receiver must never wait for UI cleanup.
+        context.session.eventCallback = null
         var failed = rest && !context.connected
         try { clearInput(context); context.session.setControllerState(context.input) } catch (_: Exception) { failed = true } catch (_: LinkageError) { failed = true }
         if (rest && context.connected) {
             try { if (!context.session.gotoBed().isSuccess) failed = true } catch (_: Exception) { failed = true } catch (_: LinkageError) { failed = true }
         }
-        try { context.session.setSurface(null) } catch (_: Exception) { failed = true } catch (_: LinkageError) { failed = true }
+        // Stop producer/socket work before killing the decoder Surface and joining output.
         try { if (!context.session.stop().isSuccess) failed = true } catch (_: Exception) { failed = true } catch (_: LinkageError) { failed = true }
+        try { context.session.setSurface(null) } catch (_: Exception) { failed = true } catch (_: LinkageError) { failed = true }
         // dispose() performs native join/free. Do not invoke it from eventCallback.
         try { context.session.dispose() } catch (_: Exception) { failed = true } catch (_: LinkageError) { failed = true }
         context.session.eventCallback = null
@@ -313,6 +389,9 @@ class NativeStreamEngine(private val listener: Listener) {
     private fun clearInput(context: Running) {
         context.input = ControllerState()
         context.dpad.clear()
+        context.deviceButtons.clear()
+        context.leftTriggerDevices.clear()
+        context.rightTriggerDevices.clear()
         context.finger = null
         context.digitalLeftTrigger = false
         context.digitalRightTrigger = false
@@ -339,6 +418,7 @@ class NativeStreamEngine(private val listener: Listener) {
         const val LOCAL_STOP_COMPLETED = -1000
         const val ERROR_INVALID_ARGUMENT = -1001
         const val ERROR_BACKEND = -1002
+        const val ERROR_CONNECTION_TIMEOUT = -1003
         private fun finiteUnit(value: Float) = if (value.isFinite()) value.coerceIn(0f, 1f) else 0f
         private fun trigger(value: Float) = (finiteUnit(value) * 255f).roundToInt()
         private fun axis(value: Float): Short {

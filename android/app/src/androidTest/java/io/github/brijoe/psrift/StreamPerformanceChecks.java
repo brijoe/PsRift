@@ -1,0 +1,55 @@
+package io.github.brijoe.psrift;
+
+import android.app.Activity;
+import android.app.Instrumentation;
+import android.content.Intent;
+import android.os.Bundle;
+import android.os.SystemClock;
+import io.github.brijoe.psrift.stream.ConsoleStore;
+import io.github.brijoe.psrift.stream.RealStreamActivity;
+import io.github.brijoe.psrift.stream.StreamTelemetry;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.lang.reflect.Field;
+import java.util.concurrent.atomic.AtomicReference;
+
+/** User-authorized passive stream benchmark: never sends gameplay input or console rest. */
+public final class StreamPerformanceChecks extends Instrumentation {
+    private int seconds=180;
+    @Override public void onCreate(Bundle args){super.onCreate(args);if(args!=null)try{seconds=Math.max(30,Math.min(300,Integer.parseInt(args.getString("seconds","180"))));}catch(Exception ignored){}start();}
+    private Object field(Activity a,String name)throws Exception{Field f=RealStreamActivity.class.getDeclaredField(name);f.setAccessible(true);return f.get(a);}
+    private static Object metric(double value){return Double.isFinite(value)?value:JSONObject.NULL;}
+    @Override public void onStart(){
+        Bundle result=new Bundle();Activity activity=null;int exit=0;
+        try{
+            if(!new ConsoleStore(getTargetContext()).isPaired())throw new IllegalStateException("not-paired");
+            activity=startActivitySync(new Intent().setClassName(getTargetContext().getPackageName(),RealStreamActivity.class.getName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            waitForIdleSync();final Activity target=activity;
+            long start=SystemClock.elapsedRealtime(),firstFrameAt=0;JSONArray samples=new JSONArray();
+            StreamTelemetry telemetry=(StreamTelemetry)field(target,"telemetry");
+            while(SystemClock.elapsedRealtime()-start<seconds*1000L&&!target.isFinishing()){
+                SystemClock.sleep(1000);
+                long now=SystemClock.elapsedRealtime();StreamTelemetry.Snapshot s=telemetry.snapshot(now);
+                if(Boolean.TRUE.equals(field(target,"firstFrame"))&&firstFrameAt==0)firstFrameAt=now;
+                samples.put(new JSONObject().put("elapsedMs",now-start).put("fps",metric(s.fps)).put("bitrateMbps",metric(s.bitrateMbps)).put("intervalLossPercent",metric(s.lossPercent)).put("connectionRttMs",metric(s.connectionRttMs)).put("decodeAvgMs",metric(s.decodeAvgMs)).put("decodePeakMs",metric(s.decodeMaxMs)).put("frameGapPeakMs",metric(s.frameGapMs)).put("audioLowWaterMs",metric(s.audioBufferMs)).put("stale",s.stale));
+                if(Boolean.TRUE.equals(field(target,"terminal")))break;
+            }
+            JSONObject report=new JSONObject().put("device","Retroid Pocket 6").put("android","13").put("build",BuildConfig.VERSION_NAME)
+                .put("passive",true).put("gameplayInputSent",false).put("consoleRestRequested",false)
+                .put("scene","Current console scene; game and motion not controlled")
+                .put("targetProfile",getTargetContext().getSharedPreferences("psRiftPreferences",0).getString("picture","BALANCED"))
+                .put("lastQuitCode",field(target,"lastQuitCode")).put("terminal",field(target,"terminal")).put("finalStatus",((android.widget.TextView)field(target,"status")).getText().toString())
+                .put("durationMs",SystemClock.elapsedRealtime()-start).put("firstMeasuredFpsAfterMs",firstFrameAt==0?JSONObject.NULL:firstFrameAt-start)
+                .put("samples",samples).put("summary",telemetry.summary(false,SystemClock.elapsedRealtime()))
+                .put("limitations","Connection RTT is not continuous ping or input latency. Rendered fps counts decoder frames released to the Surface. Audio buffer metrics do not prove audible quality. No gameplay/thermal long-run certification.");
+            File file=new File(getTargetContext().getFilesDir(),"StreamPerformance.json");
+            try(FileOutputStream out=new FileOutputStream(file)){out.write(report.toString(2).getBytes(java.nio.charset.StandardCharsets.UTF_8));}
+            result.putString("stream",firstFrameAt>0?"MEASURED: passive stream samples saved in app-private StreamPerformance.json. No gameplay input or rest request sent.\n":"NO_VIDEO_MEASURED: report saved, no rendered-fps sample.\n");
+            if(firstFrameAt==0)exit=1;
+        }catch(Throwable e){exit=1;result.putString("stream","BENCHMARK_INCOMPLETE: "+e.getClass().getSimpleName()+". No automatic reconnect.\n");}
+        finally{if(activity!=null){Activity target=activity;runOnMainSync(target::finish);}}
+        finish(exit,result);
+    }
+}

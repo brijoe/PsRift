@@ -15,6 +15,11 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.util.concurrent.CancellationException
+import java.util.concurrent.ScheduledThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 /** Sony's official page is opened in a system browser; this object never handles passwords. */
 object PsnAuth {
@@ -36,20 +41,53 @@ object PsnAuth {
         .appendQueryParameter("PlatformPrivacyWs1", "minimal").appendQueryParameter("state", state).build().toString()
 
     fun codeFromRedirect(text: String, pendingState: String): String? {
-        if (text.length > 8192 || pendingState.isEmpty()) return null
+        if (text.length > 8192 || pendingState.isEmpty() || pendingState.length > 512
+            || text.any { it.isISOControl() } || pendingState.any { it.isISOControl() }) return null
         return try {
             val uri = Uri.parse(text.trim())
             if (uri.scheme != "https" || uri.host != "remoteplay.dl.playstation.net" || uri.encodedPath != "/remoteplay/redirect"
                 || uri.port != -1 || uri.userInfo != null || uri.fragment != null) return null
+            if (uri.queryParameterNames.any { it in setOf("error", "error_code", "error_description", "access_token", "refresh_token", "id_token") }) return null
             val states = uri.getQueryParameters("state")
             val codes = uri.getQueryParameters("code")
             if (states.size != 1 || codes.size != 1 || !MessageDigest.isEqual(states[0].toByteArray(Charsets.UTF_8), pendingState.toByteArray(Charsets.UTF_8))) return null
-            codes[0].takeIf { it.isNotBlank() && it.length <= 4096 }
+            codes[0].takeIf { it.isNotBlank() && it.length <= 4096 && it.none { c -> c.isISOControl() || c.isWhitespace() } }
         } catch (_: Exception) { null }
     }
 
-    /** Blocking. The only value returned is eight-byte AccountID in Base64, not tokens. */
-    fun fetchAccountId(code: String): String {
+    /** A caller-owned cancellation handle; never stores an authorization code or response. */
+    class RequestCancellation {
+        private val cancelled = AtomicBoolean(false)
+        private val active = AtomicReference<HttpURLConnection?>()
+        fun cancel() {
+            cancelled.set(true)
+            try { active.getAndSet(null)?.disconnect() } catch (_: RuntimeException) { }
+        }
+        fun isCancelled(): Boolean = cancelled.get()
+        internal fun attach(connection: HttpURLConnection) {
+            checkActive()
+            check(active.compareAndSet(null, connection))
+            if (cancelled.get()) { active.compareAndSet(connection, null); connection.disconnect(); checkActive() }
+        }
+        internal fun detach(connection: HttpURLConnection) { active.compareAndSet(connection, null) }
+        internal fun checkActive() {
+            if (cancelled.get() || Thread.currentThread().isInterrupted) throw CancellationException("Sign-in cancelled")
+        }
+    }
+    private val deadlines = ScheduledThreadPoolExecutor(1) { task -> Thread(task, "PsRiftAuthDeadline").apply { isDaemon = true } }.apply { removeOnCancelPolicy = true }
+
+    /** Existing API remains blocking; use the overload to cancel network work from an Activity. */
+    fun fetchAccountId(code: String): String = fetchAccountId(code, RequestCancellation())
+
+    fun fetchAccountId(code: String, cancellation: RequestCancellation): String {
+        require(code.isNotBlank() && code.length <= 4096 && code.none { it.isISOControl() || it.isWhitespace() })
+        cancellation.checkActive()
+        // Bounds the whole two-request exchange even if a peer slowly trickles response bytes.
+        val timeout = deadlines.schedule({ cancellation.cancel() }, 30000, TimeUnit.MILLISECONDS)
+        try { return fetchAccountIdInternal(code, cancellation) }
+        finally { timeout.cancel(false) }
+    }
+    private fun fetchAccountIdInternal(code: String, cancellation: RequestCancellation): String {
         val body = "grant_type=authorization_code&code=${URLEncoder.encode(code, "UTF-8")}&redirect_uri=${URLEncoder.encode(REDIRECT_URI, "UTF-8")}"
         val tokenRequest = open(TOKEN_URL)
         tokenRequest.requestMethod = "POST"
@@ -57,16 +95,24 @@ object PsnAuth {
         tokenRequest.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
         val tokenBytes = body.toByteArray(Charsets.UTF_8)
         val tokenResponse = try {
-            tokenRequest.outputStream.use { it.write(tokenBytes) }
-            readResponse(tokenRequest)
-        } finally { tokenBytes.fill(0); tokenRequest.disconnect() }
+            cancellation.attach(tokenRequest)
+            tokenRequest.outputStream.use { cancellation.checkActive(); it.write(tokenBytes) }
+            readResponse(tokenRequest, cancellation)
+        } finally { tokenBytes.fill(0); cancellation.detach(tokenRequest); tokenRequest.disconnect() }
         var token: String? = null
         try {
             token = JSONObject(tokenResponse).getString("access_token")
+            require(token.isNotBlank() && token.length <= 16384 && token.none { it.isISOControl() })
+            cancellation.checkActive()
             // The upstream Remote Play introspection endpoint includes the token in its path.
             // Do not log request URLs, exceptions or network diagnostics for this operation.
             val request = open("$TOKEN_URL/${URLEncoder.encode(token, "UTF-8")}")
-            val info = JSONObject(readResponse(request))
+            val response = try {
+                cancellation.attach(request)
+                readResponse(request, cancellation)
+            } finally { cancellation.detach(request); request.disconnect() }
+            val info = JSONObject(response)
+            cancellation.checkActive()
             val userId = BigInteger(info.get("user_id").toString())
             require(userId.signum() >= 0 && userId.bitLength() <= 64)
             val accountBytes = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putLong(userId.toLong()).array()
@@ -82,19 +128,23 @@ object PsnAuth {
         setRequestProperty("Authorization", "Basic " + Base64.encodeToString("$CLIENT_ID:$CLIENT_SECRET".toByteArray(), Base64.NO_WRAP))
         setRequestProperty("Cache-Control", "no-store")
     }
-    private fun readResponse(request: HttpURLConnection): String = try {
+    private fun readResponse(request: HttpURLConnection, cancellation: RequestCancellation): String = try {
+        cancellation.checkActive()
         if (request.responseCode !in 200..299) throw IllegalStateException("Sony sign-in unavailable")
         request.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
             val text = StringBuilder()
             val buffer = CharArray(2048)
-            while (true) {
-                val count = reader.read(buffer)
-                if (count == -1) break
-                if (text.length + count > 65536) throw IllegalStateException("Invalid sign-in response")
-                text.append(buffer, 0, count)
-            }
-            buffer.fill('\u0000')
-            text.toString()
+            try {
+                while (true) {
+                    cancellation.checkActive()
+                    val count = reader.read(buffer)
+                    if (count == -1) break
+                    if (text.length + count > 65536) throw IllegalStateException("Invalid sign-in response")
+                    text.append(buffer, 0, count)
+                }
+                cancellation.checkActive()
+                text.toString()
+            } finally { buffer.fill('\u0000') }
         }
     } finally { request.disconnect() }
 }

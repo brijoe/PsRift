@@ -1,0 +1,121 @@
+# Testing, evidence & performance
+
+A runnable binary, an accepted handshake, a rendered frame, audible sound and working physical controls are **separate results**. Test outcomes must identify the exact commit/version, platform, device and conditions. This page is the current evidence summary; older [implementation notes](实现状态.md) and [integration notes](真实串流接入.md) retain milestone history and can contain outdated “pending” descriptions.
+
+## Current evidence
+
+| Area | Established evidence | Still not established |
+|---|---|---|
+| Android real PS5 video | User confirmed actual PS5 picture on Retroid Pocket 6 / Android 13 in the 0.2.x development sequence | All resolutions/codecs, every game, newest Compose preview regression or a latency guarantee |
+| LAN wake | User confirmed rest-mode wake/remote use in the development sequence | PSN/WAN wake, fully powered-off console wake, all router/firmware combinations |
+| Physical controls | HAT capability was observed; D-pad key/HAT merging and input gating have focused tests | User confirmation of the complete physical D-pad/stick/trigger/touchpad path and final subjective feel |
+| Audio | Native audio output path is integrated | User-confirmed real audio quality/routing and long-duration synchronization |
+| Android UI | Earlier native-Views build passed 94 instrumentation checks; browser return had 19 synthetic device checks; native loading/OAuth parser had 12 backend checks | Those counts do not certify the rewritten Compose launcher, new Surface overlays, or the full live flow |
+| Core policies | Pure-Java/JavaScript tests cover state, cancellation, input merging and parsing | Every native race, JNI memory lifetime, device-specific behavior or a formal security audit |
+| SteamOS frontend | Qt/CLI implementation and launch-policy tests exist; build results must be recorded by the current builder | No SteamOS/x86-64 handheld run, Gaming Mode test or live PS5 session has been confirmed |
+| Telemetry/performance | Native-statistics HUD and stale-aware aggregation code are being integrated for 0.3.0-preview.1 | **No current-preview performance sample or benchmark is recorded here. ADB/device access was unavailable for this round's sampling.** |
+
+A user-confirmed earlier video/wake result remains valuable, but does not automatically pass a new release after UI, compiler, threading or lifecycle changes.
+
+## Local deterministic checks
+
+Run the [JavaScript tests](../package.json) and generated-artifact check:
+
+```sh
+npm ci
+npm test
+npm run check:build
+python3 scripts/verifyNative.py
+```
+
+The native hash check validates provenance only. It does not exercise networking or decode video.
+
+Pure-Java policies can be run without Android or JUnit:
+
+```sh
+testDir=$(mktemp -d)
+javac -d "$testDir" \
+  android/app/src/main/java/io/github/brijoe/psrift/SessionModel.java \
+  android/app/src/main/java/io/github/brijoe/psrift/stream/StreamInputGate.java \
+  android/app/src/main/java/io/github/brijoe/psrift/stream/BrowserChoicePolicy.java \
+  android/app/src/main/java/io/github/brijoe/psrift/stream/DpadState.java \
+  android/app/src/main/java/io/github/brijoe/psrift/stream/WakeCredential.java \
+  android/app/src/main/java/io/github/brijoe/psrift/stream/ConsoleReadyGate.java \
+  android/app/src/main/java/io/github/brijoe/psrift/stream/StreamChordArbiter.java \
+  android/app/src/main/java/io/github/brijoe/psrift/stream/VideoFit.java \
+  android/app/src/main/java/io/github/brijoe/psrift/stream/StreamTelemetry.java \
+  android/test/*.java
+for test in SessionModelTest StreamInputGateTest BrowserChoicePolicyTest \
+  DpadStateTest ConsoleReadyGateTest StreamUiInputTest StreamTelemetryTest; do
+  java -ea -cp "$testDir" "$test" || exit 1
+done
+```
+
+Use a temporary output directory; never replace a user's source or delete application data to make a test pass. The set of test classes may grow; the release record must enumerate the actual suite executed, not copy an older count.
+
+## Android device checks
+
+Build the app and test APK with a specific runner, install both on the explicitly authorized device, and run that registered runner:
+
+```sh
+gradle -p android \
+  -PpsRiftTestRunner=io.github.brijoe.psrift.NativeBackendChecks \
+  assembleDebug assembleDebugAndroidTest
+adb -s YOUR_DEVICE install -r android/app/build/outputs/apk/debug/app-debug.apk
+adb -s YOUR_DEVICE install -r android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb -s YOUR_DEVICE shell am instrument -w \
+  io.github.brijoe.psrift.test/io.github.brijoe.psrift.NativeBackendChecks
+```
+
+Use the [wrapper when present](Building.md#commands), or the compatible installed Gradle described there. Host-specific ARM64 AAPT2 overrides may be needed.
+
+Available focused runners include:
+
+- [NativeBackendChecks](../android/app/src/androidTest/java/io/github/brijoe/psrift/NativeBackendChecks.java): JNI load/profile and synthetic OAuth callback validation; no real sign-in or PS5 stream.
+- [BrowserReturnChecks](../android/app/src/androidTest/java/io/github/brijoe/psrift/BrowserReturnChecks.java): explicit PendingIntent transport, invalid/expired callback handling and browser capability branches; not a successful Sony token exchange.
+- [PairingUiChecks](../android/app/src/androidTest/java/io/github/brijoe/psrift/PairingUiChecks.java): form initialization and visibility; no fabricated pairing.
+- [LanDiscoveryChecks](../android/app/src/androidTest/java/io/github/brijoe/psrift/LanDiscoveryChecks.kt): actual bounded discovery; no wake or pairing.
+- [BackendSafetyChecks](../android/app/src/androidTest/java/io/github/brijoe/psrift/BackendSafetyChecks.java): isolated test storage and lifecycle/security boundaries; no real account reads or live session request.
+- [NativeUiChecks](../android/app/src/androidTest/java/io/github/brijoe/psrift/NativeUiChecks.java): historical native-Views UI baseline. A rewritten launcher needs its own updated checks; do not reuse this result as a Compose pass.
+
+**Read explicit PASS/FAIL output.** `am instrument` may exit with shell code 0 even when the runner reports failure or a crash. A test-only APK is not the user APK. Test credentials must be synthetic and isolated; never pass a live pairing PIN, OAuth code or token through CI logs or committed commands.
+
+### Live handheld acceptance
+
+For each candidate, record version/commit, package signing fingerprint, device model, Android version, PS5 firmware, network/router arrangement, screen refresh rate and selected stream profile. Keep personal addresses and credentials out of public results.
+
+- Fresh setup and return from external-browser Sony sign-in; unsupported browser, early Finish click, expiration and process recreation.
+- Pairing with a current PS5 8-digit code, cancel/timeout, re-pair and changed account identity. ADB's six-digit pairing is unrelated.
+- Awake console connection; rest-mode wake with required console settings; cancellation while waking; no false “ready” result from a sent packet.
+- Real first frame, aspect ratio, audio playback/routing and audio/video drift.
+- All physical buttons, diagonal HAT, release-to-neutral, simultaneous HAT/key reporting, analog triggers, controller detach/reconnect and system Home.
+- Local menu, PIN and rest-confirm overlays block game input and never claim to pause the remote game.
+- Safe disconnect, explicit rest confirmation, app background/resume, rapid reconnect and at least repeated cancel/retry cycles.
+- Chinese/English focus, text scaling and readable errors on the exact release build.
+
+Do not drive the user's PS5, sleep it, read login pages or reinstall an app during their active session without authorization. Save only necessary sanitized outcomes, not full OAuth URLs, account identifiers, console keys, clipboard contents or raw logcat.
+
+## SteamOS / Linux checks
+
+Build policy-only and full Qt targets using [Building](Building.md#steamos--linux-native-frontend), then run `ctest --output-on-failure`. Check argument validation, registered-name parsing, no shell expansion, unavailable backend, process-launch failure and explicit confirmation. Test the headless/offscreen startup only as an initialization check.
+
+A real SteamOS machine must separately confirm Qt/QML packaging, x86-64 ABI, Steam Input, focus/controller navigation, desktop versus Gaming Mode, Chiaki-ng CLI compatibility, pairing handoff and return behavior. The development host is ARM64 Ubuntu proot, **not a Steam Deck test environment**. Never mark the native launcher as a self-contained decoder/protocol backend.
+
+## Performance measurement: meaning and limits
+
+The current HUD reads native session statistics rather than synthetic animation counters. When a metric is unavailable, invalid or stale, show a placeholder; never substitute a made-up zero or retain old values as live measurements.
+
+| Metric | Meaning | Not equivalent to |
+|---|---|---|
+| Rendered frame rate | Delta of frames released for presentation over the sampling interval | Game-engine FPS or actual display scan-out cadence |
+| Connection RTT | RTT measured by the backend during connection | End-to-end button-to-photon latency or continuously measured network ping |
+| Decode average / peak | Backend decoder timing within its defined interval | Total network + decode + display latency |
+| Bitrate / packet loss | Backend stream transport samples | General Wi-Fi quality, ISP capacity or a certified stability score |
+| Peak frame gap | Largest reported stream frame gap | Every-frame pacing proof |
+| Audio buffer low water | Reported native audio-buffer statistic | Confirmed audible glitch count or sync quality |
+
+Any “stable/watch/poor” indicator is a local heuristic, not certification. Use high-frame-rate video or equivalent controlled instrumentation for end-to-end input latency; never relabel RTT as latency. A meaningful run records warm-up, duration, thermal/battery state, profile, network conditions, dropouts and the raw metric definitions. Public results must state sample size and limitations. **No fps, decode-time, latency, temperature or battery figure is claimed for 0.3.0-preview.1 until an actual run is captured.**
+
+## Release gate
+
+Use the [release checklist](ReleaseProcess.md#verification-gates). Record failures and untested areas beside successes; do not suppress flaky or failing checks merely to publish a green badge. Local success, CI success, installation, user acceptance and performance sampling are separate evidence categories.

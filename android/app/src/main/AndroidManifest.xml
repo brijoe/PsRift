@@ -15,8 +15,9 @@
         android:theme="@style/AppTheme">
         <activity android:name=".stream.PairingActivity" android:exported="false" android:screenOrientation="sensorLandscape" />
         <activity android:name=".stream.RealStreamActivity" android:exported="false" android:screenOrientation="sensorLandscape" />
+        <activity android:name=".MainActivity" android:exported="false" android:screenOrientation="sensorLandscape" />
         <activity
-            android:name=".MainActivity"
+            android:name=".ComposeHomeActivity"
             android:exported="true"
             android:screenOrientation="sensorLandscape">
             <intent-filter>
