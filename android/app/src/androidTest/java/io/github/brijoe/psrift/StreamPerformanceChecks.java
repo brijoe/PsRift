@@ -27,13 +27,16 @@ public final class StreamPerformanceChecks extends Instrumentation {
             if(!new ConsoleStore(getTargetContext()).isPaired())throw new IllegalStateException("not-paired");
             activity=startActivitySync(new Intent().setClassName(getTargetContext().getPackageName(),RealStreamActivity.class.getName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             waitForIdleSync();final Activity target=activity;
-            long start=SystemClock.elapsedRealtime(),firstFrameAt=0;JSONArray samples=new JSONArray();
+            long start=SystemClock.elapsedRealtime(),firstFrameAt=0;JSONArray samples=new JSONArray(),nativeSamples=new JSONArray();
+            io.github.brijoe.psrift.stream.NativeDiagnostics diagnostics=(io.github.brijoe.psrift.stream.NativeDiagnostics)field(target,"diagnostics");
             StreamTelemetry telemetry=(StreamTelemetry)field(target,"telemetry");
             while(SystemClock.elapsedRealtime()-start<seconds*1000L&&!target.isFinishing()){
                 SystemClock.sleep(1000);
                 long now=SystemClock.elapsedRealtime();StreamTelemetry.Snapshot s=telemetry.snapshot(now);
                 if(Boolean.TRUE.equals(field(target,"firstFrame"))&&firstFrameAt==0)firstFrameAt=now;
                 samples.put(new JSONObject().put("elapsedMs",now-start).put("fps",metric(s.fps)).put("bitrateMbps",metric(s.bitrateMbps)).put("intervalLossPercent",metric(s.lossPercent)).put("connectionRttMs",metric(s.connectionRttMs)).put("decodeAvgMs",metric(s.decodeAvgMs)).put("decodePeakMs",metric(s.decodeMaxMs)).put("frameGapPeakMs",metric(s.frameGapMs)).put("audioLowWaterMs",metric(s.audioBufferMs)).put("stale",s.stale));
+                long[] nativeValues=diagnostics.snapshot();
+                if(nativeValues!=null){JSONArray values=new JSONArray();for(long value:nativeValues)values.put(value);nativeSamples.put(new JSONObject().put("elapsedMs",now-start).put("values",values));}
                 if(Boolean.TRUE.equals(field(target,"terminal")))break;
             }
             JSONObject report=new JSONObject().put("device","Retroid Pocket 6").put("android","13").put("build",BuildConfig.VERSION_NAME)
@@ -42,6 +45,7 @@ public final class StreamPerformanceChecks extends Instrumentation {
                 .put("targetProfile",getTargetContext().getSharedPreferences("psRiftPreferences",0).getString("picture","BALANCED"))
                 .put("lastQuitCode",field(target,"lastQuitCode")).put("terminal",field(target,"terminal")).put("finalStatus",((android.widget.TextView)field(target,"status")).getText().toString())
                 .put("durationMs",SystemClock.elapsedRealtime()-start).put("firstMeasuredFpsAfterMs",firstFrameAt==0?JSONObject.NULL:firstFrameAt-start)
+                .put("nativeDiagnosticsSchema",1).put("nativeSamples",nativeSamples)
                 .put("samples",samples).put("summary",telemetry.summary(false,SystemClock.elapsedRealtime()))
                 .put("limitations","Connection RTT is not continuous ping or input latency. Rendered fps counts decoder frames released to the Surface. Audio buffer metrics do not prove audible quality. No gameplay/thermal long-run certification.");
             File file=new File(getTargetContext().getFilesDir(),"StreamPerformance.json");

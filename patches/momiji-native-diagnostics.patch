@@ -1,0 +1,229 @@
+--- a/android/app/src/main/cpp/audio-decoder.c
++++ b/android/app/src/main/cpp/audio-decoder.c
+@@ -8,6 +8,13 @@
+ #include <media/NdkMediaFormat.h>
+ 
+ #include <string.h>
++#include <chiaki/time.h>
++
++static void diag_raise_max(uint64_t *value, uint64_t sample)
++{
++	uint64_t previous = __atomic_load_n(value, __ATOMIC_RELAXED);
++	while(sample > previous && !__atomic_compare_exchange_n(value, &previous, sample, true, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) {}
++}
+ 
+ #define INPUT_BUFFER_TIMEOUT_MS 10
+ 
+@@ -21,6 +28,11 @@
+ 	memset(&decoder->audio_header, 0, sizeof(decoder->audio_header));
+ 	decoder->codec = NULL;
+ 	decoder->timestamp_cur = 0;
++	decoder->diag_input_calls = 0;
++	decoder->diag_input_failures = 0;
++	decoder->diag_input_wait_us = 0;
++	decoder->diag_input_wait_max_us = 0;
++	decoder->diag_input_wait_over_1ms = 0;
+ 
+ 	decoder->cb_user = NULL;
+ 	decoder->settings_cb = NULL;
+@@ -183,9 +195,16 @@
+ 
+ 	while(buf_size > 0)
+ 	{
++		uint64_t wait_started = chiaki_time_now_monotonic_us();
+ 		ssize_t codec_buf_index = AMediaCodec_dequeueInputBuffer(decoder->codec, INPUT_BUFFER_TIMEOUT_MS * 1000);
++		uint64_t wait_us = chiaki_time_now_monotonic_us() - wait_started;
++		__atomic_fetch_add(&decoder->diag_input_calls, 1, __ATOMIC_RELAXED);
++		__atomic_fetch_add(&decoder->diag_input_wait_us, wait_us, __ATOMIC_RELAXED);
++		diag_raise_max(&decoder->diag_input_wait_max_us, wait_us);
++		if(wait_us > 1000) __atomic_fetch_add(&decoder->diag_input_wait_over_1ms, 1, __ATOMIC_RELAXED);
+ 		if(codec_buf_index < 0)
+ 		{
++			__atomic_fetch_add(&decoder->diag_input_failures, 1, __ATOMIC_RELAXED);
+ 			CHIAKI_LOGE(decoder->log, "Failed to get input audio buffer");
+ 			goto beach;
+ 		}
+--- a/android/app/src/main/cpp/audio-decoder.h
++++ b/android/app/src/main/cpp/audio-decoder.h
+@@ -21,6 +21,12 @@
+ 	struct AMediaCodec *codec;
+ 	uint64_t timestamp_cur;
+ 	ChiakiThread output_thread;
++	// Cumulative diagnostics, accessed through relaxed compiler atomics.
++	uint64_t diag_input_calls;
++	uint64_t diag_input_failures;
++	uint64_t diag_input_wait_us;
++	uint64_t diag_input_wait_max_us;
++	uint64_t diag_input_wait_over_1ms;
+ 
+ 	AndroidChiakiAudioDecoderSettingsCallback settings_cb;
+ 	AndroidChiakiAudioDecoderFrameCallback frame_cb;
+--- a/android/app/src/main/cpp/video-decoder.c
++++ b/android/app/src/main/cpp/video-decoder.c
+@@ -45,6 +45,11 @@
+   decoder->last_sample_us = 0;
+   decoder->gap_max_stats_us = 0;
+   decoder->gap_max_log_us = 0;
++  decoder->diag_input_calls = 0;
++  decoder->diag_input_failures = 0;
++  decoder->diag_input_wait_us = 0;
++  decoder->diag_input_wait_max_us = 0;
++  decoder->diag_input_wait_over_1ms = 0;
+   return chiaki_mutex_init(&decoder->codec_mutex, false);
+ }
+ 
+@@ -231,6 +236,11 @@
+   return any;
+ }
+ 
++static void diag_raise_max(uint64_t *value, uint64_t sample) {
++  uint64_t previous = __atomic_load_n(value, __ATOMIC_RELAXED);
++  while(sample > previous && !__atomic_compare_exchange_n(value, &previous, sample, true, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) {}
++}
++
+ static void raise_gap_max(uint32_t *gap_max, uint32_t gap) {
+   if (gap > __atomic_load_n(gap_max, __ATOMIC_RELAXED))
+     __atomic_store_n(gap_max, gap, __ATOMIC_RELAXED);
+@@ -269,9 +279,16 @@
+                        : 0;
+ 
+   while (buf_size > 0) {
++    uint64_t wait_started = chiaki_time_now_monotonic_us();
+     ssize_t codec_buf_index = AMediaCodec_dequeueInputBuffer(
+         decoder->codec, INPUT_BUFFER_TIMEOUT_MS * 1000);
++    uint64_t wait_us = chiaki_time_now_monotonic_us() - wait_started;
++    __atomic_fetch_add(&decoder->diag_input_calls, 1, __ATOMIC_RELAXED);
++    __atomic_fetch_add(&decoder->diag_input_wait_us, wait_us, __ATOMIC_RELAXED);
++    diag_raise_max(&decoder->diag_input_wait_max_us, wait_us);
++    if(wait_us > 1000) __atomic_fetch_add(&decoder->diag_input_wait_over_1ms, 1, __ATOMIC_RELAXED);
+     if (codec_buf_index < 0) {
++      __atomic_fetch_add(&decoder->diag_input_failures, 1, __ATOMIC_RELAXED);
+       CHIAKI_LOGE(decoder->log, "Failed to get input buffer");
+       r = false;
+       goto beach;
+--- a/android/app/src/main/cpp/video-decoder.h
++++ b/android/app/src/main/cpp/video-decoder.h
+@@ -48,6 +48,12 @@
+   uint64_t last_sample_us;
+   uint32_t gap_max_stats_us;
+   uint32_t gap_max_log_us;
++  // Cumulative diagnostics, accessed through relaxed compiler atomics.
++  uint64_t diag_input_calls;
++  uint64_t diag_input_failures;
++  uint64_t diag_input_wait_us;
++  uint64_t diag_input_wait_max_us;
++  uint64_t diag_input_wait_over_1ms;
+ } AndroidChiakiVideoDecoder;
+ 
+ ChiakiErrorCode
+--- a/android/app/src/main/cpp/audio-output.cpp
++++ b/android/app/src/main/cpp/audio-output.cpp
+@@ -62,6 +62,12 @@
+ 
+ 	// Bytes in buf. Signed, as the stream's callback can count a pop before the frame's push is counted.
+ 	std::atomic<int64_t> queued{0};
++	// Diagnostic counters never reset on reads and never take a callback-side lock.
++	std::atomic<uint64_t> diag_underflows{0};
++	std::atomic<uint64_t> diag_missing_frames{0};
++	std::atomic<uint64_t> diag_overflows{0};
++	std::atomic<uint64_t> diag_overflow_bytes{0};
++	std::atomic<uint64_t> diag_skipped_ms{0};
+ 	// The lowest the buffer got in the current window, and how long the window is so far.
+ 	// Only the stream's callback uses these.
+ 	int64_t window_lowest = INT64_MAX;
+@@ -161,7 +167,11 @@
+ 	size_t pushed = ao->buf.Push(reinterpret_cast<uint8_t *>(buf), buf_size);
+ 	ao->queued.fetch_add(static_cast<int64_t>(pushed), std::memory_order_relaxed);
+ 	if(pushed < buf_size)
++	{
++		ao->diag_overflows.fetch_add(1, std::memory_order_relaxed);
++		ao->diag_overflow_bytes.fetch_add(buf_size - pushed, std::memory_order_relaxed);
+ 		CHIAKI_LOGW(ao->log, "Audio Output Buffer Overflow!");
++	}
+ 
+ 	int32_t skipped_ms = ao->skipped_ms.exchange(0, std::memory_order_relaxed);
+ 	if(skipped_ms)
+@@ -173,6 +183,17 @@
+ {
+ 	auto ao = reinterpret_cast<AudioOutput *>(audio_output);
+ 	return ao->lowest_ms.load(std::memory_order_relaxed);
++}
++
++extern "C" void android_chiaki_audio_output_diagnostics(void *audio_output, uint64_t values[5])
++{
++	auto ao = reinterpret_cast<AudioOutput *>(audio_output);
++	if(!ao) { for(int i = 0; i < 5; ++i) values[i] = 0; return; }
++	values[0] = ao->diag_underflows.load(std::memory_order_relaxed);
++	values[1] = ao->diag_missing_frames.load(std::memory_order_relaxed);
++	values[2] = ao->diag_overflows.load(std::memory_order_relaxed);
++	values[3] = ao->diag_overflow_bytes.load(std::memory_order_relaxed);
++	values[4] = ao->diag_skipped_ms.load(std::memory_order_relaxed);
+ }
+ 
+ // Called by the stream's callback after it took its audio
+@@ -208,6 +229,7 @@
+ 	ao->queued.fetch_sub(skipped, std::memory_order_relaxed);
+ 	ao->skipped_from_ms.store(static_cast<int32_t>(lowest / bytes_per_ms), std::memory_order_relaxed);
+ 	ao->skipped_ms.fetch_add(static_cast<int32_t>(skipped / bytes_per_ms), std::memory_order_relaxed);
++	ao->diag_skipped_ms.fetch_add(static_cast<uint64_t>(skipped / bytes_per_ms), std::memory_order_relaxed);
+ }
+ 
+ oboe::DataCallbackResult AudioOutputCallback::onAudioReady(oboe::AudioStream *stream, void *audio_data, int32_t num_frames)
+@@ -228,6 +250,9 @@
+ 
+ 	if(buf_size_delivered < buf_size_requested)
+ 	{
++		audio_output->diag_underflows.fetch_add(1, std::memory_order_relaxed);
++		if(bytes_per_frame > 0)
++			audio_output->diag_missing_frames.fetch_add((buf_size_requested - buf_size_delivered) / static_cast<size_t>(bytes_per_frame), std::memory_order_relaxed);
+ 		CHIAKI_LOGV(audio_output->log, "Audio Output Buffer Underflow!");
+ 		memset(buf + buf_size_delivered, 0, buf_size_requested - buf_size_delivered);
+ 	}
+--- a/android/app/src/main/cpp/audio-output.h
++++ b/android/app/src/main/cpp/audio-output.h
+@@ -20,6 +20,8 @@
+ void android_chiaki_audio_output_frame(int16_t *buf, size_t samples_count, void *audio_output);
+ /** How much audio the buffer held at its lowest over the last few seconds, in ms */
+ int32_t android_chiaki_audio_output_buffered_ms(void *audio_output);
++/** Cumulative diagnostics: underflow callbacks, missing frames, overflow events/bytes, catch-up skipped ms. */
++void android_chiaki_audio_output_diagnostics(void *audio_output, uint64_t values[5]);
+ 
+ #ifdef __cplusplus
+ }
+--- a/android/app/src/main/cpp/chiaki-jni.c
++++ b/android/app/src/main/cpp/chiaki-jni.c
+@@ -781,6 +781,34 @@
+ 	E->SetFloatArrayRegion(env, stats_array, 0, 8, stats);
+ }
+ 
++/** Schema 1: 16 cumulative diagnostic longs. Does not reset or alter sessionGetStats. */
++JNIEXPORT jint JNICALL JNI_FCN(sessionGetDiagnostics)(JNIEnv *env, jobject obj, jlong ptr, jlongArray values)
++{
++	if(!ptr || !values || E->GetArrayLength(env, values) < 16)
++		return 0;
++	AndroidChiakiSession *session = (AndroidChiakiSession *)ptr;
++	AndroidChiakiAudioDecoder *audio = &session->audio_decoder;
++	AndroidChiakiVideoDecoder *video = &session->video_decoder;
++	uint64_t output[5];
++	android_chiaki_audio_output_diagnostics(session->audio_output, output);
++	jlong diagnostics[16] = {
++		(jlong)chiaki_time_now_monotonic_us(),
++		(jlong)output[0], (jlong)output[1], (jlong)output[2], (jlong)output[3], (jlong)output[4],
++		(jlong)__atomic_load_n(&audio->diag_input_calls, __ATOMIC_RELAXED),
++		(jlong)__atomic_load_n(&audio->diag_input_failures, __ATOMIC_RELAXED),
++		(jlong)__atomic_load_n(&audio->diag_input_wait_us, __ATOMIC_RELAXED),
++		(jlong)__atomic_load_n(&audio->diag_input_wait_max_us, __ATOMIC_RELAXED),
++		(jlong)__atomic_load_n(&video->diag_input_calls, __ATOMIC_RELAXED),
++		(jlong)__atomic_load_n(&video->diag_input_failures, __ATOMIC_RELAXED),
++		(jlong)__atomic_load_n(&video->diag_input_wait_us, __ATOMIC_RELAXED),
++		(jlong)__atomic_load_n(&video->diag_input_wait_max_us, __ATOMIC_RELAXED),
++		(jlong)__atomic_load_n(&audio->diag_input_wait_over_1ms, __ATOMIC_RELAXED),
++		(jlong)__atomic_load_n(&video->diag_input_wait_over_1ms, __ATOMIC_RELAXED)
++	};
++	E->SetLongArrayRegion(env, values, 0, 16, diagnostics);
++	return E->ExceptionCheck(env) ? 0 : 1;
++}
++
+ /** Writes a line from the app into the session's log, e.g. what the phone did during the stream */
+ JNIEXPORT void JNICALL JNI_FCN(sessionLogInfo)(JNIEnv *env, jobject obj, jlong ptr, jstring text)
+ {

@@ -64,7 +64,9 @@ HTML study              → JavaScript model          → simulation only
 
 ## License, provenance & privacy
 
-PsRift follows the [GNU AGPLv3 with the upstream OpenSSL additional permission](COPYING). Android uses the pinned Momiji/Chiaki backend; its checked-in ARM64 library is an **unmodified, hash-verified upstream release artifact, not a native library built from source on this host**. Exact origin, hash, changes and rebuild requirements are recorded in [Building](docs/Building.md#native-backend-provenance).
+PsRift follows the [GNU AGPLv3 with the upstream OpenSSL additional permission](COPYING). Android now uses a **source-rebuilt ARM64 Momiji/Chiaki JNI**, built from the pinned source with an audio timeout-unlock fix and additive native diagnostics. The build used ARM64 Ubuntu Clang18/LLD18 with the verified official NDK r26b sysroot and Android runtime libraries; it is not a bit-identical reproduction of the upstream APK. The earlier upstream-APK library is retained as provenance/fallback history. Exact toolchain, hashes, patches and validation limits are recorded in [Native rebuild](docs/NativeRebuild.md) and [Building](docs/Building.md#native-backend-provenance).
+
+The rebuilt library was installed on RP6 and produced real video and schema1 diagnostic samples in a90-second passive run. **Audio/video stutter remains unresolved**: the run recorded481 audio underflow callbacks and81792 missing audio sample frames. Rebuilding and fixing a source defect do not establish that the reported stutter's root cause is fixed. GitHub version publication remains paused.
 
 No Sony passwords are collected by PsRift. Native development logs may still include device/network metadata; do not publish raw logcat, credentials, console keys or OAuth success URLs. AGPL permits some commercial uses subject to its terms; it is not an unrestricted closed-source/OEM license. Distribution, trademarks and dependency notices require their own review.
 

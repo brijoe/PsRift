@@ -6,8 +6,10 @@ This file separates development changes from verified outcomes. A version headin
 
 ### In development
 
-- Audio/video stutter remains an active user-reported defect, not certified as fixed. Added a seamless-only60fps Surface hint matching upstream; build passes, device installation was skipped while app running.
-- Added a separately applicable native audio timeout-unlock patch and host fault-injection regression reproducing the original source defect. **Packaged JNI is unchanged**; native rebuild/playback verification remains required. See [investigation](docs/AudioVideoStutterInvestigation.md).
+- Audio/video stutter remains an active user-reported defect, not certified as fixed. The seamless-only60fps Surface hint matches upstream; subsequent rebuilt-JNI installation and passive playback are recorded separately from the earlier skipped install.
+- Rebuilt and installed the pinned native backend from source on ARM64 Ubuntu with Clang18.1.3/LLD18, verified official NDK r26b sysroot/compiler-rt/static libc++, Android API26/ARM64. Applied the audio timeout-unlock fix and additive native diagnostics. Current stripped JNI SHA256: `70a308ef1e9096f310a05a7341e74637d492b4d908d7d25268532e5971b300f8`. The earlier unmodified APK-extracted `19b4d421…` JNI remains backed-up provenance/fallback history. See [Native rebuild](docs/NativeRebuild.md).
+- A separate fresh source-tree build applied the patches and fully linked after an interrupted scripted invocation was resumed manually; no unattended one-shot script or bit-identical-build claim is made. The verification artifact did not replace the current JNI.
+- The first90-second RP6 passive run produced video at about3s and returned real schema1/16-long diagnostic samples. It still recorded481 audio underflows/81792 missing sample frames, with0 audio/video input-buffer failures. **The lock fix did not resolve stutter; neither root cause nor audible quality is confirmed.**
 
 - Android Kotlin/Compose frameless console-stage home; controller inspection is nested in Settings. Vector D-pad/button-keycap hints respond to input mode and page actions.
 - Explicit keyboard/gamepad input-mode focus, stale action cleanup across page/visibility changes. Home passive discovery stops immediately on pause; resumed home rechecks metadata and re-acquires focus. Observed console state expires after30 seconds.
@@ -31,7 +33,7 @@ This file separates development changes from verified outcomes. A version headin
 - Version publication is paused at the user's request; source updates and device tests continue, with the existing Release draft kept unpublished.
 - No SteamOS/x86-64 handheld or Gaming Mode result is established. Host compilation or headless startup, if completed, must identify its architecture and remain separately labelled.
 - Compose UI/Foundation `1.13.0-beta01` and Material 3 `1.5.0-beta01` are pre-release dependencies. This preview is not a stable/store-certified product.
-- Native ARM64 backend remains the pinned, hash-verified Momiji v1.1.4 release artifact; it was not native-source-built on the ARM64 proot host. Corresponding source and notices must accompany distribution.
+- Current ARM64 JNI is source-rebuilt from pinned Momiji v1.1.4 with local patches and verified NDK target inputs; the earlier release artifact is historical fallback provenance. Corresponding source, fixed submodule revisions, patches and notices must accompany any future distribution. Rebuilt-native diagnostics expose actual audio shortfalls; they do not certify audible quality or playability.
 - No GitHub Actions deployment, release-key signing or published GitHub Release is asserted by this changelog.
 
 ## 0.2.3-lan-wake — development milestone

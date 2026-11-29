@@ -41,6 +41,11 @@ class NativeStreamEngine(private val listener: Listener) {
         fun onStats(stats: StreamStats)
     }
 
+    interface DiagnosticsListener { fun onDiagnostics(values: LongArray) }
+    @Volatile private var diagnosticsListener: DiagnosticsListener? = null
+    fun setDiagnosticsListener(value: DiagnosticsListener?) = synchronized(apiLock) {
+        if (!disposed.get()) diagnosticsListener=value
+    }
     @Volatile private var statsListener: StatsListener? = null
     fun setStatsListener(value: StatsListener?) = synchronized(apiLock) {
         if (!disposed.get()) statsListener = value
@@ -191,6 +196,7 @@ class NativeStreamEngine(private val listener: Listener) {
             if (!disposed.compareAndSet(false, true)) return
             generation.incrementAndGet()
             statsListener = null
+            diagnosticsListener = null
             main.removeCallbacksAndMessages(null)
             submit { closeRunning(false) }
             // Already queued teardown runs; later public submissions and UI callbacks are rejected.
@@ -336,6 +342,13 @@ class NativeStreamEngine(private val listener: Listener) {
             val subscriber = statsListener
             if (subscriber != null) post(context.generation) {
                 if (!context.quitting.get() && statsListener === subscriber) subscriber.onStats(stats)
+            }
+            val diagnosticsSubscriber=diagnosticsListener
+            if(diagnosticsSubscriber!=null) {
+                val diagnostics=context.session.getDiagnostics()
+                if(diagnostics!=null)post(context.generation) {
+                    if(!context.quitting.get()&&diagnosticsListener===diagnosticsSubscriber)diagnosticsSubscriber.onDiagnostics(diagnostics)
+                }
             }
             val frames = stats.framesRendered
             if (frames >= 0 && frames != context.lastFrames) {

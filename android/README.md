@@ -1,6 +1,14 @@
 # PsRift Android / 原生掌机客户端
 
-## Current: 0.2.1-login-dev
+## Current development build
+
+The launcher is Kotlin/Compose with a frameless console stage, vector control hints, safe dialog defaults and native Surface streaming. The Android ARM64 JNI is now locally source-built from pinned Momiji plus reviewed patches. [Native rebuild](../docs/NativeRebuild.md), [building](../docs/Building.md), and [current test matrix](../docs/Testing.md) are authoritative. Real video/LAN wake have been confirmed, but user-reported audio/video stutter remains unresolved; the rebuilt diagnostic library has measured actual PCM underruns. Release publication is paused.
+
+Use `ANDROID_HOME=/path/to/sdk ./android/gradlew -p android assembleDebug`. A Gradle wrapper is committed. Host-specific AAPT2 setup is described in the building guide.
+
+## Historical milestone: 0.2.1-login-dev
+
+The remaining sections preserve older milestones, build commands and UI-only studies. Their old “not rebuilt”, missing wrapper, simulated controls and pending-video claims do not describe the current build.
 
 Sign-in uses a user-selected external browser with Custom Tabs support. The browser toolbar ✓ and overflow “Finish sign-in” action return the current page through an explicit PendingIntent; PsRift validates the Sony redirect/state and retrieves the Account ID. This is one final user click, not a promise of Sony automatically opening third-party apps. No browser brand is hardcoded. Enabled HTTPS handlers exposing the standard Custom Tabs service are offered; the system default is preferred in the list, and the user's choice is saved. A removed/disabled browser requires re-selection. A standard-browser mode is available only after an explicit warning that manual URL return is required.
 

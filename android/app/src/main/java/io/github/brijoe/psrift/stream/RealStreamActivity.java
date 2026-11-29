@@ -67,6 +67,7 @@ public final class RealStreamActivity extends Activity implements SurfaceHolder.
     private int lastQuitCode = Integer.MIN_VALUE;
     private boolean presentationTestMode;
     private final StreamTelemetry telemetry=new StreamTelemetry();
+    private final NativeDiagnostics diagnostics=new NativeDiagnostics();
     private final Runnable refreshTelemetry=new Runnable(){public void run(){if(!closing){updateTelemetry(telemetry.format(zh(),SystemClock.elapsedRealtime()));handler.postDelayed(this,500);}}};
     private final Runnable hideStatus=()->{if(firstFrame&&modal.isEmpty()&&!terminal)statusBar.setVisibility(View.GONE);};
     private final Runnable releasePs=()->{if(engine!=null)engine.psButton(false);};
@@ -144,6 +145,7 @@ public final class RealStreamActivity extends Activity implements SurfaceHolder.
             }
             public void onUnavailable(){if(!closing){connected=false;inputGate.setConnected(false);showResult(t("串流内核不可用","Streaming backend unavailable"),t("返回后重新连接，或检查安装版本。","Reconnect or check the installed build."),true);}}
         });
+        engine.setDiagnosticsListener(values->diagnostics.sample(values));
         engine.setStatsListener(sample->{
             long now=SystemClock.elapsedRealtime();
             telemetry.sample(now,sample.getBitrateMbps(),sample.getPacketLoss(),sample.getPingMs(),sample.getFramesRendered(),sample.getDecodeMsAverage(),sample.getDecodeMsMax(),sample.getFrameGapMsMax(),sample.getAudioBufferMs());
@@ -228,7 +230,7 @@ public final class RealStreamActivity extends Activity implements SurfaceHolder.
         if(hideLater&&firstFrame)handler.postDelayed(hideStatus,2500);
     }
     /** Called by the native-statistics adapter; unknown/unavailable values must already be formatted as —. */
-    public void updateTelemetry(String text){if(closing)return;telemetryHud.setText(text==null?t("统计不可用","Statistics unavailable"):text);}
+    public void updateTelemetry(String text){if(closing)return;telemetryHud.setText((text==null?t("统计不可用","Statistics unavailable"):text)+"\n"+diagnostics.format(zh()));}
     private GradientDrawable glass(boolean bright){
         GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,bright?new int[]{0xe5d6f3ff,0xdf9cb8eb}:new int[]{0xef263c59,0xf0152038});
         d.setCornerRadius(dp(22));d.setStroke(dp(1),bright?0xffdff7ff:0x7589b4df);return d;

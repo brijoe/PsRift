@@ -101,6 +101,8 @@ private class ChiakiNative
 		@JvmStatic external fun sessionSetLoginPin(ptr: Long, pin: String)
 		@JvmStatic external fun sessionGotoBed(ptr: Long): Int
 		@JvmStatic external fun sessionGetStats(ptr: Long, stats: FloatArray)
+		// PsRift additive diagnostics ABI. Older native libraries may not export it.
+		@JvmStatic external fun sessionGetDiagnostics(ptr: Long, values: LongArray): Int
 		@JvmStatic external fun sessionLogInfo(ptr: Long, text: String)
 		@JvmStatic external fun holepunchListDevices(result: CreateResult, token: String, ps5: Boolean): Array<HolepunchDevice>?
 		@JvmStatic external fun holepunchCreate(token: String, logFile: String?, logVerbose: Boolean): Long
@@ -618,6 +620,16 @@ class Session(connectInfo: ConnectInfo, logFile: String?, logVerbose: Boolean,
 	fun logInfo(text: String)
 	{
 		withNative { ChiakiNative.sessionLogInfo(it, text) }
+	}
+
+	private var diagnosticsSupported = true
+	/** Schema1 cumulative counters; null means unavailable, never zero underruns. */
+	fun getDiagnostics(): LongArray? {
+		if (!diagnosticsSupported) return null
+		val values=LongArray(16)
+		val version=try { withNative { ChiakiNative.sessionGetDiagnostics(it, values) } }
+		catch (_: UnsatisfiedLinkError) { diagnosticsSupported=false;return null }
+		return if(version==1) values else null
 	}
 
 	fun getStats(): StreamStats?
