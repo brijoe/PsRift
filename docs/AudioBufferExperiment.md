@@ -4,7 +4,9 @@
 
 The source-built diagnostic JNI has been observed in an actual RP6 session. Its90s passive sample recorded481underflow callbacks and81792missing audio sample frames (about1.70s at48kHz), plus6overflow events. Audio/video input-buffer failures were0. Therefore the audio-unlock patch is necessary cleanup, but that run does not show its failure branch causing the continuing broken sound.
 
-This experiment only provides a **pure C++ consumer-side policy and deterministic simulation**. It does not change the staged/vendor native implementation, packaged JNI, Java, build scripts or installed app. Android integration and real A/B testing remain separate work. Synthetic results cannot prove audible improvement.
+The policy was integrated into a separate experimental JNI/APK and tested on RP6 after the user continued and returned to Home. It was **rejected and rolled back**:90s produced1505024 intentional silent frames (about31.35s assuming48kHz),751overflows,270rebuffer events and poor video/loss metrics.0short-read callbacks alone was misleading; total emitted silence was much worse than the earlier diagnostic baseline. Wireless/scene conditions were not controlled, so the regression cannot all be causally attributed to the policy, but there is no basis to adopt it.
+
+**The default packaged library and installed RP6 library are restored to the reviewed70a diagnostic baseline.** The build script exposes the experiment only through explicit `--experimental-audio-buffer`; default builds do not adopt it. Experimental SHA256 was `80330ef1ef6a86ec283ded101afc1279bd79bbfa5c1b6dbfbf37d6704251749c`.
 
 ## Stable API
 
@@ -64,6 +66,17 @@ g++ -std=c++14 -Wall -Wextra -Werror -pedantic -Iandroid/native \
 ```
 
 **Host validation result:**142 deterministic checks passed using the command above. In the synthetic5s jitter case, baseline emitted480 missing frames, while the policy emitted720 intentional silent frames with0actual short reads. Thus fewer short-read callbacks did not mean less total silence; this experiment is **not adopted into the JNI or installed app**. The300ms outage case still emitted14400silent frames. No Android or audible-quality improvement is established.
+
+## Actual device experiment and rollback
+
+The [earlier diagnostic baseline](evidence/RP6NativeBaseline90.json), [failed buffer experiment](evidence/RP6AudioBufferExperiment90.json) and [immediate baseline rollback sample](evidence/RP6BaselineAfterExperiment90.json) are metric-only records. The experiment actually returned20long schema2 values; its earlier instrumentation header was still hardcoded1, so array length/marker are authoritative and the report generator has since been corrected.
+
+- Earlier baseline:481underflows /81792missing sample frames in89.1s of native observations.
+- Experiment:0unexpected short reads, but1505024 intentional silent frames and270rebuffers in80.1s;751overflows. This is not an audio improvement.
+- Immediate rollback: schema1 confirmed,18305underflows /3299840missing frames, only69video input calls in80.1s. The serious media starvation persisted without the buffer policy. These runs do not isolate a causal Wi-Fi versus client regression.
+- After rollback,12idle ICMP probes to the known gateway showed4.75–9.39ms RTT;12to the authorized PS5 showed5.37–77.27ms. Both had0% loss. This is limited path evidence, not proof of a stream-layer cause.
+
+Host integration checks also passed actual patched-ring partial-publication accounting and2MiB concurrent SPSC data integrity (`python3 scripts/testAudioBufferNative.py`). This does not validate Android scheduling or audible quality. The default build and installed device were restored to the reviewed70a baseline. No buffer-policy binary is adopted.
 
 ## Real-device A/B gate before adoption
 

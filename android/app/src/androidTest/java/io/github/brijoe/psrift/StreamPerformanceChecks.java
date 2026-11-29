@@ -45,7 +45,7 @@ public final class StreamPerformanceChecks extends Instrumentation {
                 .put("targetProfile",getTargetContext().getSharedPreferences("psRiftPreferences",0).getString("picture","BALANCED"))
                 .put("lastQuitCode",field(target,"lastQuitCode")).put("terminal",field(target,"terminal")).put("finalStatus",((android.widget.TextView)field(target,"status")).getText().toString())
                 .put("durationMs",SystemClock.elapsedRealtime()-start).put("firstMeasuredFpsAfterMs",firstFrameAt==0?JSONObject.NULL:firstFrameAt-start)
-                .put("nativeDiagnosticsSchema",1).put("nativeSamples",nativeSamples)
+                .put("nativeDiagnosticsSchema",diagnostics.snapshot()==null?0:diagnostics.snapshot().length>=20?2:1).put("nativeSamples",nativeSamples)
                 .put("samples",samples).put("summary",telemetry.summary(false,SystemClock.elapsedRealtime()))
                 .put("limitations","Connection RTT is not continuous ping or input latency. Rendered fps counts decoder frames released to the Surface. Audio buffer metrics do not prove audible quality. No gameplay/thermal long-run certification.");
             File file=new File(getTargetContext().getFilesDir(),"StreamPerformance.json");

@@ -626,10 +626,10 @@ class Session(connectInfo: ConnectInfo, logFile: String?, logVerbose: Boolean,
 	/** Schema1 cumulative counters; null means unavailable, never zero underruns. */
 	fun getDiagnostics(): LongArray? {
 		if (!diagnosticsSupported) return null
-		val values=LongArray(16)
+		val values=LongArray(20)
 		val version=try { withNative { ChiakiNative.sessionGetDiagnostics(it, values) } }
 		catch (_: UnsatisfiedLinkError) { diagnosticsSupported=false;return null }
-		return if(version==1) values else null
+		return when(version) { 1 -> values.copyOf(16); 2 -> values; else -> null }
 	}
 
 	fun getStats(): StreamStats?

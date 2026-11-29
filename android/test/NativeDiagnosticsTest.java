@@ -12,6 +12,9 @@ public final class NativeDiagnosticsTest {
   sample[0]=-1;d.sample(sample);if(d.snapshot()[0]!=100)throw new AssertionError();count++;
   if(!d.format(false).contains("12.00"))throw new AssertionError();count++;
   if(!d.format(true).contains("欠载"))throw new AssertionError();count++;
+  long[] experimental=new long[20];experimental[0]=200;experimental[16]=960;experimental[17]=2;experimental[18]=40;experimental[19]=2;
+  d.sample(experimental);if(d.snapshot().length!=20||!d.format(false).contains("960"))throw new AssertionError("schema2 evidence missing");count++;
+  experimental[19]=3;d.sample(experimental);if(d.snapshot()[19]!=2)throw new AssertionError("unknown schema accepted");count++;
   System.out.println("NativeDiagnosticsTest: "+count+" checks passed");
  }
 }

@@ -46,6 +46,8 @@ The original8-float stats ABI is unchanged. New optional `sessionGetDiagnostics(
 
 No timer, mutex, allocation or log was added to the audio callback for sampling; relaxed cumulative atomic increments/snapshots are used. Reads are not an atomic transaction over every field. Negative dequeue failures are not all necessarily timeouts.
 
+The optional/rejected PCM buffer experiment uses schema2 only when given an array of20longs: indices0–15 remain identical,16=intentional silence sample frames,17=rebuffer events,18=current target ms,19=schema marker2. A16long caller still receives schema1. The Java reader requests20 and truncates to16 when a baseline schema1 library answers, preserving fallback. [Experiment results](AudioBufferExperiment.md) explain why the experimental binary was rolled back.
+
 ## First real-device run
 
 RP6 installed the rebuilt JNI with unchanged debug signing/application ID; an actual90s passive connection produced video at about3s, remained non-terminal and disconnected without requesting console rest. Diagnostic schema1 samples prove the new JNI export was executed. Scene was uncontrolled; not a controlled gaming benchmark.

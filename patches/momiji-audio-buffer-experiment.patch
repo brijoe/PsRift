@@ -1,0 +1,245 @@
+--- a/android/app/src/main/cpp/audio-output.cpp
++++ b/android/app/src/main/cpp/audio-output.cpp
+@@ -3,6 +3,7 @@
+ #include "audio-output.h"
+ 
+ #include "circular-buf.hpp"
++#include "AudioBufferPolicy.hpp"
+ 
+ #include <chiaki/log.h>
+ #include <chiaki/thread.h>
+@@ -49,6 +50,10 @@
+ 	oboe::ManagedStream stream;
+ 	AudioOutputCallback stream_callback;
+ 	AudioBuffer buf;
++	psrift::AudioBufferPolicy buffer_policy;
++	std::atomic<uint64_t> diag_intentional_frames{0};
++	std::atomic<uint64_t> diag_rebuffers{0};
++	std::atomic<uint64_t> diag_buffer_target_ms{20};
+ 	uint32_t channels = 0;
+ 	uint32_t rate = 0;
+ 	// AAudio streams get disconnected over and over on some devices (e.g. Rockchip TV boxes
+@@ -196,6 +201,13 @@
+ 	values[4] = ao->diag_skipped_ms.load(std::memory_order_relaxed);
+ }
+ 
++extern "C" void android_chiaki_audio_buffer_policy_diagnostics(void *audio_output,uint64_t values[3]) {
++	auto ao=reinterpret_cast<AudioOutput *>(audio_output);
++	values[0]=ao?ao->diag_intentional_frames.load(std::memory_order_relaxed):0;
++	values[1]=ao?ao->diag_rebuffers.load(std::memory_order_relaxed):0;
++	values[2]=ao?ao->diag_buffer_target_ms.load(std::memory_order_relaxed):0;
++}
++
+ // Called by the stream's callback after it took its audio
+ static void catch_up(AudioOutput *ao, oboe::AudioStream *stream, int32_t num_frames)
+ {
+@@ -244,12 +256,19 @@
+ 	size_t buf_size_requested = static_cast<size_t>(bytes_per_frame * num_frames);
+ 	auto buf = reinterpret_cast<uint8_t *>(audio_data);
+ 
++	if(bytes_per_frame <= 0 || num_frames <= 0) return oboe::DataCallbackResult::Stop;
++	bool buffering=audio_output->buffer_policy.needsBuffer(audio_output->buf.ReadableBytes()/static_cast<size_t>(bytes_per_frame),static_cast<uint32_t>(num_frames),stream->getSampleRate());
++	audio_output->diag_intentional_frames.store(audio_output->buffer_policy.intentionalSilenceFrames(),std::memory_order_relaxed);
++	audio_output->diag_rebuffers.store(audio_output->buffer_policy.rebufferEvents(),std::memory_order_relaxed);
++	audio_output->diag_buffer_target_ms.store(audio_output->buffer_policy.targetMs(),std::memory_order_relaxed);
++	if(buffering) { memset(buf,0,buf_size_requested); return oboe::DataCallbackResult::Continue; }
+ 	size_t buf_size_delivered = audio_output->buf.Pop(buf, buf_size_requested);
+ 	audio_output->queued.fetch_sub(static_cast<int64_t>(buf_size_delivered), std::memory_order_relaxed);
+ 	catch_up(audio_output, stream, num_frames);
+ 
+ 	if(buf_size_delivered < buf_size_requested)
+ 	{
++		audio_output->buffer_policy.shortRead(static_cast<uint32_t>((buf_size_requested-buf_size_delivered)/bytes_per_frame));
+ 		audio_output->diag_underflows.fetch_add(1, std::memory_order_relaxed);
+ 		if(bytes_per_frame > 0)
+ 			audio_output->diag_missing_frames.fetch_add((buf_size_requested - buf_size_delivered) / static_cast<size_t>(bytes_per_frame), std::memory_order_relaxed);
+--- a/android/app/src/main/cpp/audio-output.h
++++ b/android/app/src/main/cpp/audio-output.h
+@@ -22,6 +22,7 @@
+ int32_t android_chiaki_audio_output_buffered_ms(void *audio_output);
+ /** Cumulative diagnostics: underflow callbacks, missing frames, overflow events/bytes, catch-up skipped ms. */
+ void android_chiaki_audio_output_diagnostics(void *audio_output, uint64_t values[5]);
++void android_chiaki_audio_buffer_policy_diagnostics(void *audio_output, uint64_t values[3]);
+ 
+ #ifdef __cplusplus
+ }
+--- a/android/app/src/main/cpp/chiaki-jni.c
++++ b/android/app/src/main/cpp/chiaki-jni.c
+@@ -806,6 +806,12 @@
+ 		(jlong)__atomic_load_n(&video->diag_input_wait_over_1ms, __ATOMIC_RELAXED)
+ 	};
+ 	E->SetLongArrayRegion(env, values, 0, 16, diagnostics);
++	if(E->GetArrayLength(env,values)>=20) {
++		uint64_t buffer_values[3];android_chiaki_audio_buffer_policy_diagnostics(session->audio_output,buffer_values);
++		jlong extra[4]={(jlong)buffer_values[0],(jlong)buffer_values[1],(jlong)buffer_values[2],2};
++		E->SetLongArrayRegion(env,values,16,4,extra);
++		return E->ExceptionCheck(env)?0:2;
++	}
+ 	return E->ExceptionCheck(env) ? 0 : 1;
+ }
+ 
+--- a/android/app/src/main/cpp/circular-buf.hpp
++++ b/android/app/src/main/cpp/circular-buf.hpp
+@@ -98,6 +98,9 @@
+ 			return pushed;
+ 		}
+ 
++		// Consumer-only snapshot: excludes the producer's incomplete unpublished chunk.
++		size_t ReadableBytes() const { return pop_chunk_size + full_queue.readableCount() * ChunkSize; }
++
+ 		/**
+ 		 * @return bytes that were popped
+ 		 */
+--- a/android/app/src/main/cpp/circular-fifo.hpp
++++ b/android/app/src/main/cpp/circular-fifo.hpp
+@@ -32,6 +32,11 @@
+   bool push(const Element& item); // pushByMOve?
+   bool pop(Element& item);
+ 
++  size_t readableCount() const {
++    const auto head = _head.load(std::memory_order_relaxed);
++    const auto tail = _tail.load(std::memory_order_acquire);
++    return tail >= head ? tail-head : Capacity-head+tail;
++  }
+   bool wasEmpty() const;
+   bool wasFull() const;
+   bool isLockFree() const;
+--- /dev/null
++++ b/android/app/src/main/cpp/AudioBufferPolicy.hpp
+@@ -0,0 +1,136 @@
++// SPDX-License-Identifier: AGPL-3.0-only
++#pragma once
++
++#include <cstdint>
++#include <limits>
++
++namespace psrift {
++
++/** Consumer-thread-only PCM startup/rebuffer policy. No allocation, locks or clock.
++ *
++ * needsBuffer() returns true iff the caller must emit an entire silent callback
++ * and MUST NOT pop PCM. Every such callback is included in intentionalSilenceFrames.
++ * availableFrames must describe PCM actually readable by the single consumer.
++ * The caller remains responsible for recording/zero-filling any unexpected short
++ * read after a false return, and notifying shortRead() about that underrun.
++ *
++ * This exchanges an intentional 20--40 ms reservoir for potentially fewer broken
++ * callbacks. It cannot repair lost packets, decoder failures, or long stalls.
++ */
++class AudioBufferPolicy final {
++public:
++    static constexpr std::uint32_t InitialTargetMs = 20;
++    static constexpr std::uint32_t TargetStepMs = 10;
++    static constexpr std::uint32_t MaximumTargetMs = 40;
++    static constexpr std::uint32_t MaximumWaitMs = 40;
++
++    bool needsBuffer(std::uint64_t availableFrames,
++                     std::uint32_t callbackFrames,
++                     std::uint32_t sampleRate) noexcept {
++        if (sampleRate == 0 || callbackFrames == 0) {
++            // Invalid configuration is never permission to read. Count silence,
++            // but do not divide, adapt target, or interpret invalid rate as time.
++            invalidCallbacks_ = add(invalidCallbacks_, 1);
++            intentionalSilenceFrames_ = add(intentionalSilenceFrames_, callbackFrames);
++            return true;
++        }
++        if (sampleRate_ != sampleRate) resetRate(sampleRate);
++
++        if (primed_) {
++            if (availableFrames >= callbackFrames) return false;
++            enterRebuffer();
++        }
++
++        const auto required = max(targetFrames(), callbackFrames);
++        const bool fullReservoir = availableFrames >= required;
++        // A finite wait cannot require unavailable data forever. After at most
++        // MaximumWaitMs (rounded to whole callbacks), accept one whole callback.
++        // With no/partial callback data we MUST continue silence: reading it would
++        // only manufacture a short read. Saturated waitedFrames avoids overflow.
++        const bool boundedFallback = waitedFrames_ >= framesForMs(MaximumWaitMs)
++            && availableFrames >= callbackFrames;
++        if (fullReservoir || boundedFallback) {
++            primed_ = true;
++            if (!fullReservoir) deadlineFallbacks_ = add(deadlineFallbacks_, 1);
++            waitedFrames_ = 0;
++            return false;
++        }
++
++        intentionalSilenceFrames_ = add(intentionalSilenceFrames_, callbackFrames);
++        bufferingCallbacks_ = add(bufferingCallbacks_, 1);
++        if (availableFrames < callbackFrames) {
++            unavailableCallbacks_ = add(unavailableCallbacks_, 1);
++            unavailableFrames_ = add(unavailableFrames_, callbackFrames - availableFrames);
++        }
++        const auto limit = framesForMs(MaximumWaitMs);
++        waitedFrames_ = min(limit, add(waitedFrames_, callbackFrames));
++        return true;
++    }
++
++    /** Call only for an actual short read after needsBuffer returned false.
++     * Actual missing frames are separate from deliberate whole silent callbacks.
++     * Caller must keep its existing PCM underrun counters too.
++     */
++    void shortRead(std::uint32_t missingFrames) noexcept {
++        if (missingFrames == 0) return;
++        unexpectedShortReads_ = add(unexpectedShortReads_, 1);
++        unexpectedMissingFrames_ = add(unexpectedMissingFrames_, missingFrames);
++        if (primed_) enterRebuffer();
++    }
++
++    bool primed() const noexcept { return primed_; }
++    std::uint32_t targetMs() const noexcept { return targetMs_; }
++    std::uint64_t targetFrames() const noexcept { return framesForMs(targetMs_); }
++    std::uint64_t waitedFrames() const noexcept { return waitedFrames_; }
++    std::uint64_t intentionalSilenceFrames() const noexcept { return intentionalSilenceFrames_; }
++    std::uint64_t bufferingCallbacks() const noexcept { return bufferingCallbacks_; }
++    std::uint64_t rebufferEvents() const noexcept { return rebufferEvents_; }
++    std::uint64_t unavailableCallbacks() const noexcept { return unavailableCallbacks_; }
++    std::uint64_t unavailableFrames() const noexcept { return unavailableFrames_; }
++    std::uint64_t deadlineFallbacks() const noexcept { return deadlineFallbacks_; }
++    std::uint64_t unexpectedShortReads() const noexcept { return unexpectedShortReads_; }
++    std::uint64_t unexpectedMissingFrames() const noexcept { return unexpectedMissingFrames_; }
++    std::uint64_t invalidCallbacks() const noexcept { return invalidCallbacks_; }
++    std::uint64_t formatResets() const noexcept { return formatResets_; }
++
++private:
++    bool primed_ = false;
++    std::uint32_t sampleRate_ = 0;
++    std::uint32_t targetMs_ = InitialTargetMs;
++    std::uint64_t waitedFrames_ = 0;
++    std::uint64_t intentionalSilenceFrames_ = 0;
++    std::uint64_t bufferingCallbacks_ = 0;
++    std::uint64_t rebufferEvents_ = 0;
++    std::uint64_t unavailableCallbacks_ = 0;
++    std::uint64_t unavailableFrames_ = 0;
++    std::uint64_t deadlineFallbacks_ = 0;
++    std::uint64_t unexpectedShortReads_ = 0;
++    std::uint64_t unexpectedMissingFrames_ = 0;
++    std::uint64_t invalidCallbacks_ = 0;
++    std::uint64_t formatResets_ = 0;
++
++    static std::uint64_t add(std::uint64_t a, std::uint64_t b) noexcept {
++        return b > std::numeric_limits<std::uint64_t>::max() - a
++            ? std::numeric_limits<std::uint64_t>::max() : a + b;
++    }
++    static std::uint64_t min(std::uint64_t a, std::uint64_t b) noexcept { return a < b ? a : b; }
++    static std::uint64_t max(std::uint64_t a, std::uint64_t b) noexcept { return a > b ? a : b; }
++    std::uint64_t framesForMs(std::uint32_t ms) const noexcept {
++        return (static_cast<std::uint64_t>(sampleRate_) * ms + 999) / 1000;
++    }
++    void resetRate(std::uint32_t sampleRate) noexcept {
++        if (sampleRate_ != 0) formatResets_ = add(formatResets_, 1);
++        sampleRate_ = sampleRate;
++        primed_ = false;
++        targetMs_ = InitialTargetMs;
++        waitedFrames_ = 0;
++    }
++    void enterRebuffer() noexcept {
++        primed_ = false;
++        waitedFrames_ = 0;
++        targetMs_ = static_cast<std::uint32_t>(min(MaximumTargetMs, targetMs_ + TargetStepMs));
++        rebufferEvents_ = add(rebufferEvents_, 1);
++    }
++};
++
++} // namespace psrift

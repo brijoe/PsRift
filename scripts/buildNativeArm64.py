@@ -13,6 +13,7 @@ import subprocess
 p=argparse.ArgumentParser()
 p.add_argument('--ndk',required=True,type=Path,help='Official extracted NDK r26b directory')
 p.add_argument('--output',required=True,type=Path,help='New build directory, never overwritten')
+p.add_argument('--experimental-audio-buffer',action='store_true',help='Opt-in 20–40ms PCM buffer experiment; not the default accepted build')
 a=p.parse_args()
 root=Path(__file__).resolve().parents[1]
 base=a.output.resolve();base.mkdir(parents=True,exist_ok=False)
@@ -26,6 +27,7 @@ assert revision=='4ffeb8722368002343178c00913c447f33d3f5e7'
 src=base/'momiji'
 shutil.copytree(vendor,src,ignore=shutil.ignore_patterns('.git','build','.gradle','.cxx','local.properties'))
 patches=['momiji-audio-decoder-timeout-unlock.patch','momiji-native-diagnostics.patch']
+if a.experimental_audio_buffer:patches.append('momiji-audio-buffer-experiment.patch')
 for name in patches:
  patch=root/'patches'/name
  subprocess.run(['patch','--batch','--forward','--dry-run','-p1','-i',str(patch)],cwd=src,check=True)
@@ -70,6 +72,6 @@ assert 'libc.so.6' not in dynamic and 'libc++.so' not in dynamic
 assert '[libc.so]' in dynamic
 symbols=subprocess.check_output(['readelf','-Ws',str(lib)],text=True)
 assert 'Java_com_metallic_chiaki_lib_ChiakiNative_sessionGetDiagnostics' in symbols
-manifest={'upstreamCommit':revision,'ndk':'26.1.10909125','compiler':subprocess.check_output(['clang-18','--version'],text=True).splitlines()[0],'abi':'arm64-v8a','api':26,'patches':{name:hashlib.sha256((root/'patches'/name).read_bytes()).hexdigest() for name in patches},'sha256':hashlib.sha256(lib.read_bytes()).hexdigest(),'nativeRebuilt':True,'bitReproducible':False}
+manifest={'upstreamCommit':revision,'ndk':'26.1.10909125','compiler':subprocess.check_output(['clang-18','--version'],text=True).splitlines()[0],'abi':'arm64-v8a','api':26,'patches':{name:hashlib.sha256((root/'patches'/name).read_bytes()).hexdigest() for name in patches},'sha256':hashlib.sha256(lib.read_bytes()).hexdigest(),'nativeRebuilt':True,'bitReproducible':False,'experimentalAudioBuffer':a.experimental_audio_buffer}
 (base/'NativeBuild.json').write_text(json.dumps(manifest,indent=2)+'\n')
 print(json.dumps(manifest,indent=2));print('Built:',lib)
