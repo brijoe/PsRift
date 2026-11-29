@@ -6,6 +6,10 @@ Official Momiji1.1.4 is installed side-by-side on RP6 under `io.github.yazanj082
 
 Reference first sign-in and console pairing are user-owned. Do not copy PsRift encrypted credentials, bypass application isolation or ask the user to publish passwords, callback URLs or pairing codes. The user subsequently confirmed that Momiji also stutters on the home network. This is subjective reference evidence, not an equal-settings controlled benchmark: its exact codec/profile/scene were not independently verified. Both clients share related native code, so a similar symptom does not prove the router is at fault or exclude a shared backend problem.
 
+## Known-good commercial reference
+
+The user additionally reports that PSPlay works very well on this same RP6/home network. This is stronger evidence against casually blaming gross bandwidth or hardware capability, while exact settings/path/scene still need to be recorded. The [PSPlay comparison plan](PSPlayComparison.md) preserves that working configuration and uses only public documentation/user-visible settings; no proprietary binary, code or credentials are copied. Current native library/settings remain unchanged.
+
 ## Single-variable comparisons
 
 1. Pair/configure reference on the device with the user, without publishing credentials.
