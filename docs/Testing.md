@@ -27,6 +27,12 @@ A90-second passive RP6 run received video at about3 seconds, remained non-termin
 
 **Audio/video stutter is still not fixed or accepted.** No audio-input failure occurred during this sample, so the patched failure branch does not explain the continuing underflows. These are concrete playback-shortfall observations, not a confirmed network or decoder-backpressure root cause. See [native-run evidence](NativeRebuild.md#first-real-device-run) for diagnostic meanings and toolchain/build boundaries. Version publication remains paused, and no report is externally submitted by these local documentation updates.
 
+## Report integrity
+
+Use `python3 scripts/analyzeStreamSample.py path/to/sample.json` to inspect not only averages but observation coverage, zero-fps fraction, longest sampled zero-fps run and total emitted PCM silence (actual missing plus deliberate buffer silence). The48kHz conversion is an explicit assumption because the current ABI does not export negotiated sample rate. `python3 scripts/testStreamSampleMetrics.py` passes16 deterministic checks for missing-versus-zero, schema/reset handling and full silence accounting. A sampled zero-fps interval is not an exact optical freeze duration; unobserved time is not counted as healthy video or invented stall evidence.
+
+The immediate rollback sample had72zero-fps observations out of76valid observations (94.74%) and a46.028s sampled zero-fps run despite an earlier first frame. Instrumentation now labels capture `CAPTURED_NOT_CERTIFIED` and stores `playabilityCertified:false`; successful capture/exit is not a smooth-playback PASS.
+
 ## Local deterministic checks
 
 Run the [JavaScript tests](../package.json) and generated-artifact check:

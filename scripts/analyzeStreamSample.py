@@ -5,6 +5,7 @@ from pathlib import Path
 import argparse
 import json
 import statistics
+from streamSampleMetrics import summarize
 
 p=argparse.ArgumentParser()
 p.add_argument('samples',nargs='+',type=Path)
@@ -13,6 +14,10 @@ for path in a.samples:
     report=json.loads(path.read_text())
     print('\nSample:',path.name)
     print('Duration ms:',report.get('durationMs'),'first frame ms:',report.get('firstMeasuredFpsAfterMs'),'terminal:',report.get('terminal'))
+    coverage=summarize(report)
+    print('Video coverage:',json.dumps(coverage['video'],ensure_ascii=False))
+    if coverage['native'] is not None:
+        print('Equivalent emitted silence fraction at assumed48kHz:',round(coverage['native']['equivalentSilenceFraction']*100,3),'%')
     samples=report.get('samples',[])
     for name in ['fps','bitrateMbps','intervalLossPercent','decodeAvgMs','decodePeakMs','frameGapPeakMs']:
         values=[s[name] for s in samples if isinstance(s.get(name),(int,float)) and not s.get('stale',False)]

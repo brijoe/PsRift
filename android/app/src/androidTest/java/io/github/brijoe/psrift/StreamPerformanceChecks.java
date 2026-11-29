@@ -41,6 +41,7 @@ public final class StreamPerformanceChecks extends Instrumentation {
             }
             JSONObject report=new JSONObject().put("device","Retroid Pocket 6").put("android","13").put("build",BuildConfig.VERSION_NAME)
                 .put("passive",true).put("gameplayInputSent",false).put("consoleRestRequested",false)
+                .put("playabilityCertified",false)
                 .put("wifiLowLatencyLockHeld",((io.github.brijoe.psrift.stream.StreamWifiLock)field(target,"streamWifiLock")).isHeld())
                 .put("scene","Current console scene; game and motion not controlled")
                 .put("targetProfile",getTargetContext().getSharedPreferences("psRiftPreferences",0).getString("picture","BALANCED"))
@@ -51,7 +52,7 @@ public final class StreamPerformanceChecks extends Instrumentation {
                 .put("limitations","Connection RTT is not continuous ping or input latency. Rendered fps counts decoder frames released to the Surface. Audio buffer metrics do not prove audible quality. No gameplay/thermal long-run certification.");
             File file=new File(getTargetContext().getFilesDir(),"StreamPerformance.json");
             try(FileOutputStream out=new FileOutputStream(file)){out.write(report.toString(2).getBytes(java.nio.charset.StandardCharsets.UTF_8));}
-            result.putString("stream",firstFrameAt>0?"MEASURED: passive stream samples saved in app-private StreamPerformance.json. No gameplay input or rest request sent.\n":"NO_VIDEO_MEASURED: report saved, no rendered-fps sample.\n");
+            result.putString("stream",firstFrameAt>0?"CAPTURED_NOT_CERTIFIED: passive metric samples saved in app-private StreamPerformance.json; first frame alone does not prove smooth playback. No gameplay input or rest request sent.\n":"NO_VIDEO_MEASURED: report saved, no rendered-fps sample.\n");
             if(firstFrameAt==0)exit=1;
         }catch(Throwable e){exit=1;result.putString("stream","BENCHMARK_INCOMPLETE: "+e.getClass().getSimpleName()+". No automatic reconnect.\n");}
         finally{if(activity!=null){Activity target=activity;runOnMainSync(target::finish);}}
