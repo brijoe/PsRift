@@ -343,8 +343,12 @@ public final class RealStreamActivity extends Activity implements SurfaceHolder.
         started=true;showStatus(t("正在连接 PS5…","Connecting to PS5…"),false);
         showLoading(t("正在建立串流","Starting your stream"),t("连接主机并准备音视频","Connecting and preparing audio and video"));
         StreamProfile profile=StreamProfile.fromPreference(getSharedPreferences("psRiftPreferences",0).getString("picture","BALANCED"));
+        boolean hevc="H265".equals(getSharedPreferences("psRiftPreferences",0).getString("videoCodec","H264"));
+        if(hevc&&!VideoCodecSupport.supportsHevc(profile.width,profile.height,profile.fps)){
+            showResult(t("当前设备未报告所需 H.265 解码能力","Required H.265 decoding capability unavailable"),t("请在设置切回 H.264 后重试","Select H.264 in Settings, then retry"),false);return;
+        }
         byte[] registration=store.getRegistKey(),secret=store.getRpKey();
-        try{engine.start(store.getHost(),registration,secret,profile.width,profile.height,profile.bitrateKbps,holder.getSurface());}
+        try{engine.start(store.getHost(),registration,secret,profile.width,profile.height,profile.bitrateKbps,holder.getSurface(),hevc?com.metallic.chiaki.lib.Codec.CODEC_H265:com.metallic.chiaki.lib.Codec.CODEC_H264);}
         finally{Arrays.fill(registration,(byte)0);Arrays.fill(secret,(byte)0);}
     }
     @Override public void surfaceChanged(SurfaceHolder holder,int format,int width,int height){matchStreamFrameRate(holder.getSurface());if(engine!=null&&!closing&&!terminal)engine.setSurface(holder.getSurface());}

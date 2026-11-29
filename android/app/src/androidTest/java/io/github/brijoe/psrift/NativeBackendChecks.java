@@ -22,6 +22,8 @@ public final class NativeBackendChecks extends Instrumentation {
             java.lang.reflect.Method diagnostic=Class.forName("com.metallic.chiaki.lib.ChiakiNative").getDeclaredMethod("sessionGetDiagnostics",long.class,long[].class);diagnostic.setAccessible(true);
             check(((Integer)diagnostic.invoke(null,0L,new long[16]))==0,"diagnostics null session rejected");
             check(((Integer)diagnostic.invoke(null,0L,new long[4]))==0,"diagnostics short array rejected");
+            ConnectVideoProfile hevc=ConnectVideoProfile.Companion.preset(VideoResolutionPreset.RES_1080P, VideoFPSPreset.FPS_60, Codec.CODEC_H265);
+            check(hevc.getCodec()==Codec.CODEC_H265&&hevc.getMaxFPS()==60,"JNI HEVC profile preserves explicit codec");
             String state=PsnAuth.INSTANCE.newState();check(state.length()>=32,"random state");
             String redirect=PsnAuth.REDIRECT_URI+"?state="+state+"&code=synthetic";
             check("synthetic".equals(PsnAuth.INSTANCE.codeFromRedirect(redirect,state)),"valid callback");

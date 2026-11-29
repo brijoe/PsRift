@@ -17,6 +17,12 @@ Reference first sign-in and console pairing are user-owned. Do not copy PsRift e
 
 The user must confirm audible quality; numeric decode/loss counters do not mean the assistant heard it. Rendered fps is not game-engine fps, and connection RTT is not end-to-end input latency. Reject any supposed fix that merely suppresses underrun counts while increasing intentional silence.
 
+## Explicit codec control
+
+PsRift now exposes H264(default) and optional H265/HEVC in Settings, without changing resolution/bitrate. It checks the reported decoder size/rate capability before accepting HEVC and again before session start; Android29+ filters for hardware-accelerated candidates. A capability report is not proof that the native decoder selects that candidate, successfully decodes, or offers low latency. No HDR choice is enabled. Unsupported selection is not silently substituted; the user is told to return to H264.
+
+The former NativeStreamEngine start signature still defaults to H264. An explicit-codec overload now passes the selected SDR codec into ConnectVideoProfile, and instrumentation reports `requestedCodec`.15backend checks passed on RP6, including HEVC preset preservation; no real HEVC session or audible improvement is claimed. New settings were updated in the background without launching an Activity.
+
 ## Upstream configuration discrepancy identified
 
 Momiji StreamActivity acquires `WIFI_MODE_FULL_LOW_LATENCY` from Android29 (older Android uses HIGH_PERF) during visible streaming. PsRift had omitted this platform hint. The pending correction adds only WAKE_LOCK permission and a session-scoped non-reference-counted WifiLock, releases on cancellation/result/pause/destroy, and avoids acquiring it in presentation-only checks. It does not force Wi-Fi on, change access points, hold a CPU wake lock, or modify global power settings.

@@ -45,6 +45,7 @@ public final class StreamPerformanceChecks extends Instrumentation {
                 .put("wifiLowLatencyLockHeld",((io.github.brijoe.psrift.stream.StreamWifiLock)field(target,"streamWifiLock")).isHeld())
                 .put("scene","Current console scene; game and motion not controlled")
                 .put("targetProfile",getTargetContext().getSharedPreferences("psRiftPreferences",0).getString("picture","BALANCED"))
+                .put("requestedCodec",getTargetContext().getSharedPreferences("psRiftPreferences",0).getString("videoCodec","H264"))
                 .put("lastQuitCode",field(target,"lastQuitCode")).put("terminal",field(target,"terminal")).put("finalStatus",((android.widget.TextView)field(target,"status")).getText().toString())
                 .put("durationMs",SystemClock.elapsedRealtime()-start).put("firstMeasuredFpsAfterMs",firstFrameAt==0?JSONObject.NULL:firstFrameAt-start)
                 .put("nativeDiagnosticsSchema",diagnostics.snapshot()==null?0:diagnostics.snapshot().length>=20?2:1).put("nativeSamples",nativeSamples)

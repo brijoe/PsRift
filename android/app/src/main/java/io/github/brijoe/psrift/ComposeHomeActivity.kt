@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.brijoe.psrift.stream.VideoCodecSupport
 import io.github.brijoe.psrift.stream.StreamProfile
 import io.github.brijoe.psrift.stream.LanDiscovery
 import io.github.brijoe.psrift.stream.ConsoleStore
@@ -284,6 +285,10 @@ class ComposeHomeActivity : ComponentActivity() {
     @Composable private fun Settings() {
         var picture by remember { mutableStateOf(prefs.getString("picture","BALANCED") ?: "BALANCED") }
         var hud by remember { mutableStateOf(prefs.getBoolean("streamStatsVisible",false)) }
+        var codec by remember { mutableStateOf(prefs.getString("videoCodec","H264") ?: "H264") }
+        var codecNotice by remember { mutableStateOf("") }
+        val selectedProfile=StreamProfile.fromPreference(picture)
+        val hevcSupported=remember(picture) { VideoCodecSupport.supportsHevc(selectedProfile.width,selectedProfile.height,selectedProfile.fps) }
         val selectedLanguage=prefs.getString("language","system")
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical=18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Text(t("设置", "Settings"),fontSize=27.sp,fontWeight=FontWeight.Medium)
@@ -304,6 +309,15 @@ class ComposeHomeActivity : ComponentActivity() {
             }
             Text(StreamProfile.fromPreference(picture).detail(zh),fontSize=13.sp,color=Color(0xffc3e4ff))
             Text(t("目标不是实测值。高码率可减少复杂画面的压缩痕迹，但更依赖稳定网络。", "Requested settings, not measured results. Higher bitrate may reduce compression artifacts but needs a stable network."),fontSize=12.sp,color=Color(0xffa9bed3))
+            Text(t("编码 · 下次连接生效", "Codec · Applies next connection"),fontSize=13.sp,color=Color(0xffbbd5ef))
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                Action("H.264","codec-H264",primary=codec=="H264"){codec="H264";codecNotice="";prefs.edit().putString("videoCodec",codec).apply()}
+                Action("H.265 / HEVC"+(if(!hevcSupported)t(" · 未报告支持", " · Not reported") else ""),"codec-H265",primary=codec=="H265") {
+                    if(hevcSupported){codec="H265";codecNotice="";prefs.edit().putString("videoCodec",codec).apply()}
+                    else codecNotice=t("设备未报告此画质的 H.265 解码能力，未更改设置。", "Required HEVC capability was not reported. Selection unchanged.")
+                }
+            }
+            Text(codecNotice.ifBlank{t("H.264 默认兼容；H.265 可作对照，不保证更低延迟。能力报告不代表实际串流已验证。", "H.264 is the compatibility default. H.265 is an optional comparison, not a latency guarantee. Reported capability is not a tested stream.")},fontSize=12.sp,color=Color(0xffa9bed3))
             Action(t("实时状态面板：", "Stream stats: ")+if(hud)t("显示", "Shown") else t("隐藏", "Hidden"),"statsDefault") {
                 hud=!hud;prefs.edit().putBoolean("streamStatsVisible",hud).apply()
             }
