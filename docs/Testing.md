@@ -29,6 +29,8 @@ A90-second passive RP6 run received video at about3 seconds, remained non-termin
 
 HUD overhead correction: native stats/diagnostics remain sampled by the single existing owner, but text formatting now occurs only on the500ms UI refresh when the HUD is visible. The former second formatting path in the stats callback was removed; terminal states stop refreshing. Android app/test builds pass and hidden/visible text behavior has added presentation checks, but the updated checks have not run on device while the user configures the reference app. No stutter improvement is claimed from this cleanup.
 
+Audio diagnostic HUD freshness: latest interval underflow/missing-frame deltas and cumulative totals are labelled separately. A local2500ms deadline marks old diagnostics stale; a repeated native timestamp cannot refresh its lifetime. Counter resets/schema changes restart interval collection rather than emitting negative deltas.15pure-Java diagnostic checks pass; Android build passes. Native counters/ABI and the currently installed library are unchanged.
+
 ## Report integrity
 
 Use `python3 scripts/analyzeStreamSample.py path/to/sample.json` to inspect not only averages but observation coverage, zero-fps fraction, longest sampled zero-fps run and total emitted PCM silence (actual missing plus deliberate buffer silence). The48kHz conversion is an explicit assumption because the current ABI does not export negotiated sample rate. `python3 scripts/testStreamSampleMetrics.py` passes16 deterministic checks for missing-versus-zero, schema/reset handling and full silence accounting. A sampled zero-fps interval is not an exact optical freeze duration; unobserved time is not counted as healthy video or invented stall evidence.

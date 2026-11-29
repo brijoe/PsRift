@@ -148,7 +148,7 @@ public final class RealStreamActivity extends Activity implements SurfaceHolder.
             }
             public void onUnavailable(){if(!closing){connected=false;inputGate.setConnected(false);showResult(t("串流内核不可用","Streaming backend unavailable"),t("返回后重新连接，或检查安装版本。","Reconnect or check the installed build."),true);}}
         });
-        engine.setDiagnosticsListener(values->diagnostics.sample(values));
+        engine.setDiagnosticsListener(values->diagnostics.sample(values,SystemClock.elapsedRealtime()));
         engine.setStatsListener(sample->{
             long now=SystemClock.elapsedRealtime();
             telemetry.sample(now,sample.getBitrateMbps(),sample.getPacketLoss(),sample.getPingMs(),sample.getFramesRendered(),sample.getDecodeMsAverage(),sample.getDecodeMsMax(),sample.getFrameGapMsMax(),sample.getAudioBufferMs());
@@ -236,7 +236,7 @@ public final class RealStreamActivity extends Activity implements SurfaceHolder.
         if(!closing&&!terminal&&statsVisible&&telemetryHud.getVisibility()==View.VISIBLE)
             updateTelemetry(telemetry.format(zh(),SystemClock.elapsedRealtime()));
     }
-    public void updateTelemetry(String text){if(closing||terminal||!statsVisible)return;telemetryHud.setText((text==null?t("统计不可用","Statistics unavailable"):text)+"\n"+diagnostics.format(zh()));}
+    public void updateTelemetry(String text){if(closing||terminal||!statsVisible)return;telemetryHud.setText((text==null?t("统计不可用","Statistics unavailable"):text)+"\n"+diagnostics.format(zh(),SystemClock.elapsedRealtime()));}
     private GradientDrawable glass(boolean bright){
         GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,bright?new int[]{0xe5d6f3ff,0xdf9cb8eb}:new int[]{0xef263c59,0xf0152038});
         d.setCornerRadius(dp(22));d.setStroke(dp(1),bright?0xffdff7ff:0x7589b4df);return d;
