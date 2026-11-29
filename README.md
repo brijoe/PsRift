@@ -9,7 +9,11 @@
 
 [Architecture](docs/Architecture.md) · [Build](docs/Building.md) · [Testing & evidence](docs/Testing.md) · [Release process](docs/ReleaseProcess.md) · [Changelog](CHANGELOG.md)
 
-## 平台状态 / Platform status
+## 核心迁移方向 / Core migration
+
+用户已选择以 [PeaSyo-rs](https://github.com/Geocld/PeaSyo-rs) 为下一代核心。当前公开仓库仅含说明和图片，没有 Rust 核心源码、构建清单或许可证，也未找到公开 crate/SDK。**迁移尚未实现**；需要作者提供可集成源码或有授权的 SDK。现有实现仅作为可回退基线保留，不冒称已换核心，不自动覆盖掌机。详见[核验结果与接入前置条件](docs/PeaSyoRsMigration.md)。Release 继续暂停。
+
+## 现有可回退平台状态 / Existing rollback platform status
 
 | Platform | Implementation | Evidence and limits |
 |---|---|---|
