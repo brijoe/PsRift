@@ -6,6 +6,9 @@ This file separates development changes from verified outcomes. A version headin
 
 ### In development
 
+- Added the upstream session-scoped Wi-Fi low-latency lease that was missing from PsRift.12host ownership tests pass; Android build passes, but installation/latency effect awaits an idle device and is not claimed as a fix.
+- Installed official Momiji1.1.4 side-by-side on RP6 for a [reference comparison](docs/ReferenceComparison.md). Pairing remains user-owned; no performance outcome from the reference app is yet established.
+
 - Audio/video stutter remains an active user-reported defect, not certified as fixed. The seamless-only60fps Surface hint matches upstream; subsequent rebuilt-JNI installation and passive playback are recorded separately from the earlier skipped install.
 - Rebuilt and installed the pinned native backend from source on ARM64 Ubuntu with Clang18.1.3/LLD18, verified official NDK r26b sysroot/compiler-rt/static libc++, Android API26/ARM64. Applied the audio timeout-unlock fix and additive native diagnostics. Current stripped JNI SHA256: `70a308ef1e9096f310a05a7341e74637d492b4d908d7d25268532e5971b300f8`. The earlier unmodified APK-extracted `19b4d421…` JNI remains backed-up provenance/fallback history. See [Native rebuild](docs/NativeRebuild.md).
 - A separate fresh source-tree build applied the patches and fully linked after an interrupted scripted invocation was resumed manually; no unattended one-shot script or bit-identical-build claim is made. The verification artifact did not replace the current JNI.

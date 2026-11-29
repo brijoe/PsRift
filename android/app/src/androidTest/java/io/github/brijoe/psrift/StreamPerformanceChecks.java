@@ -41,6 +41,7 @@ public final class StreamPerformanceChecks extends Instrumentation {
             }
             JSONObject report=new JSONObject().put("device","Retroid Pocket 6").put("android","13").put("build",BuildConfig.VERSION_NAME)
                 .put("passive",true).put("gameplayInputSent",false).put("consoleRestRequested",false)
+                .put("wifiLowLatencyLockHeld",((io.github.brijoe.psrift.stream.StreamWifiLock)field(target,"streamWifiLock")).isHeld())
                 .put("scene","Current console scene; game and motion not controlled")
                 .put("targetProfile",getTargetContext().getSharedPreferences("psRiftPreferences",0).getString("picture","BALANCED"))
                 .put("lastQuitCode",field(target,"lastQuitCode")).put("terminal",field(target,"terminal")).put("finalStatus",((android.widget.TextView)field(target,"status")).getText().toString())

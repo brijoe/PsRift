@@ -38,6 +38,7 @@ import java.util.Locale;
 public final class RealStreamActivity extends Activity implements SurfaceHolder.Callback {
     private static final int INK=0xffedf5ff, MUTED=0xffacbfd8, ACCENT=0xffb6e6ff;
     private NativeStreamEngine engine;
+    private StreamWifiLock streamWifiLock;
     private LanConsoleConnector connector;
     private final StreamInputGate inputGate=new StreamInputGate();
     private StreamChordArbiter chord;
@@ -88,6 +89,8 @@ public final class RealStreamActivity extends Activity implements SurfaceHolder.
     @Override public void onCreate(Bundle saved){
         super.onCreate(saved);
         presentationTestMode = io.github.brijoe.psrift.BuildConfig.DEBUG && getIntent().getBooleanExtra("presentationTestMode", false);
+        streamWifiLock=new StreamWifiLock(this);
+        if(!presentationTestMode)streamWifiLock.acquire();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         immersive();
         statsVisible=getSharedPreferences("psRiftPreferences",MODE_PRIVATE).getBoolean("streamStatsVisible",false);
@@ -203,7 +206,7 @@ public final class RealStreamActivity extends Activity implements SurfaceHolder.
     private void hideLoading(){if(loadingLayer!=null)loadingLayer.setVisibility(View.GONE);}
     private void cancelLoading(){
         if(firstFrame||closing||terminal)return;
-        closing=true;readiness.stop();clearReadinessTimers();inputGate.stop();resetInput();
+        closing=true;if(streamWifiLock!=null)streamWifiLock.release();readiness.stop();clearReadinessTimers();inputGate.stop();resetInput();
         if(connector!=null)connector.close();if(engine!=null)engine.stop(false);finish();
     }
     private void checkFirstFrameDeadline(){
@@ -299,7 +302,7 @@ public final class RealStreamActivity extends Activity implements SurfaceHolder.
         addAction(card,t("断开","Disconnect"),false,this::finish);focus(pinInput);
     }
     private void showResult(String title,String message,boolean retry){
-        if(closing)return;terminal=true;readiness.stop();clearReadinessTimers();hideLoading();if(frameStallNotice!=null)frameStallNotice.setVisibility(View.GONE);connected=false;inputGate.setConnected(false);resetInput();modal="result";
+        if(closing)return;if(streamWifiLock!=null)streamWifiLock.release();terminal=true;readiness.stop();clearReadinessTimers();hideLoading();if(frameStallNotice!=null)frameStallNotice.setVisibility(View.GONE);connected=false;inputGate.setConnected(false);resetInput();modal="result";
         LinearLayout card=panel(title,message,false);
         if(retry)addAction(card,t("重新连接","Reconnect"),true,()->{Intent next=new Intent(this,RealStreamActivity.class);closing=true;startActivity(next);finish();});
         Button back=addAction(card,t("返回首页","Back to home"),!retry,this::finish);focus(retry?firstModalAction:back);
@@ -396,6 +399,6 @@ public final class RealStreamActivity extends Activity implements SurfaceHolder.
     }
     @Override public void onBackPressed(){back();}
     @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);inputGate.setFocused(focus);if(!focus)resetInput();else immersive();}
-    @Override protected void onPause(){super.onPause();readiness.stop();clearReadinessTimers();inputGate.stop();closing=true;resetInput();if(connector!=null)connector.close();if(engine!=null)engine.stop(false);if(!isFinishing())finish();}
-    @Override protected void onDestroy(){readiness.stop();clearReadinessTimers();if(chord!=null)chord.reset();handler.removeCallbacksAndMessages(null);if(connector!=null)connector.close();if(engine!=null)engine.dispose();super.onDestroy();}
+    @Override protected void onPause(){super.onPause();if(streamWifiLock!=null)streamWifiLock.release();readiness.stop();clearReadinessTimers();inputGate.stop();closing=true;resetInput();if(connector!=null)connector.close();if(engine!=null)engine.stop(false);if(!isFinishing())finish();}
+    @Override protected void onDestroy(){if(streamWifiLock!=null)streamWifiLock.release();readiness.stop();clearReadinessTimers();if(chord!=null)chord.reset();handler.removeCallbacksAndMessages(null);if(connector!=null)connector.close();if(engine!=null)engine.dispose();super.onDestroy();}
 }

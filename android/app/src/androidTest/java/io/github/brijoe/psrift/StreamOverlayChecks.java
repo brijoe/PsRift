@@ -40,6 +40,7 @@ public final class StreamOverlayChecks extends Instrumentation {
                 ui(()->{try {
                     check(((View)field("loadingLayer")).getVisibility()==View.VISIBLE,"initial loading is visible");
                     check(!((Boolean)field("firstFrame")),"no fake first frame");
+                    check(!((io.github.brijoe.psrift.stream.StreamWifiLock)field("streamWifiLock")).isHeld(),"presentation mode does not hold WiFi performance lock");
                     Object engine=field("engine");
                     Field listener=engine.getClass().getDeclaredField("listener");listener.setAccessible(true);
                     io.github.brijoe.psrift.stream.NativeStreamEngine.Listener callback=(io.github.brijoe.psrift.stream.NativeStreamEngine.Listener)listener.get(engine);
