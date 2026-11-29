@@ -69,7 +69,7 @@ public final class RealStreamActivity extends Activity implements SurfaceHolder.
     private boolean presentationTestMode;
     private final StreamTelemetry telemetry=new StreamTelemetry();
     private final NativeDiagnostics diagnostics=new NativeDiagnostics();
-    private final Runnable refreshTelemetry=new Runnable(){public void run(){if(!closing){updateTelemetry(telemetry.format(zh(),SystemClock.elapsedRealtime()));handler.postDelayed(this,500);}}};
+    private final Runnable refreshTelemetry=new Runnable(){public void run(){if(!closing&&!terminal){renderTelemetryIfVisible();handler.postDelayed(this,500);}}};
     private final Runnable hideStatus=()->{if(firstFrame&&modal.isEmpty()&&!terminal)statusBar.setVisibility(View.GONE);};
     private final Runnable releasePs=()->{if(engine!=null)engine.psButton(false);};
     private final Runnable releaseTouchClick=()->{if(engine!=null)engine.touchClick(false);};
@@ -152,7 +152,6 @@ public final class RealStreamActivity extends Activity implements SurfaceHolder.
         engine.setStatsListener(sample->{
             long now=SystemClock.elapsedRealtime();
             telemetry.sample(now,sample.getBitrateMbps(),sample.getPacketLoss(),sample.getPingMs(),sample.getFramesRendered(),sample.getDecodeMsAverage(),sample.getDecodeMsMax(),sample.getFrameGapMsMax(),sample.getAudioBufferMs());
-            updateTelemetry(telemetry.format(zh(),now));
         });
         handler.post(refreshTelemetry);
         chord=new StreamChordArbiter(KeyEvent.KEYCODE_BUTTON_SELECT,KeyEvent.KEYCODE_BUTTON_START,
@@ -233,7 +232,11 @@ public final class RealStreamActivity extends Activity implements SurfaceHolder.
         if(hideLater&&firstFrame)handler.postDelayed(hideStatus,2500);
     }
     /** Called by the native-statistics adapter; unknown/unavailable values must already be formatted as —. */
-    public void updateTelemetry(String text){if(closing)return;telemetryHud.setText((text==null?t("统计不可用","Statistics unavailable"):text)+"\n"+diagnostics.format(zh()));}
+    private void renderTelemetryIfVisible(){
+        if(!closing&&!terminal&&statsVisible&&telemetryHud.getVisibility()==View.VISIBLE)
+            updateTelemetry(telemetry.format(zh(),SystemClock.elapsedRealtime()));
+    }
+    public void updateTelemetry(String text){if(closing||terminal||!statsVisible)return;telemetryHud.setText((text==null?t("统计不可用","Statistics unavailable"):text)+"\n"+diagnostics.format(zh()));}
     private GradientDrawable glass(boolean bright){
         GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,bright?new int[]{0xe5d6f3ff,0xdf9cb8eb}:new int[]{0xef263c59,0xf0152038});
         d.setCornerRadius(dp(22));d.setStroke(dp(1),bright?0xffdff7ff:0x7589b4df);return d;
@@ -277,7 +280,7 @@ public final class RealStreamActivity extends Activity implements SurfaceHolder.
         addAction(card,t("PS 键","PS button"),false,()->{dismissPanel();handler.post(()->pulsePs());});
         addAction(card,touchMode?t("关闭触摸板模式","Turn touchpad off"):t("触摸板模式","Touchpad mode"),false,()->{touchMode=!touchMode;dismissPanel();});
         addAction(card,t("触摸板按压","Touchpad click"),false,()->{dismissPanel();handler.post(()->pulseTouch());});
-        addAction(card,statsVisible?t("隐藏实时状态","Hide live statistics"):t("显示实时状态","Show live statistics"),false,()->{statsVisible=!statsVisible;getSharedPreferences("psRiftPreferences",MODE_PRIVATE).edit().putBoolean("streamStatsVisible",statsVisible).apply();telemetryHud.setVisibility(statsVisible?View.VISIBLE:View.GONE);openMenu();});
+        addAction(card,statsVisible?t("隐藏实时状态","Hide live statistics"):t("显示实时状态","Show live statistics"),false,()->{statsVisible=!statsVisible;getSharedPreferences("psRiftPreferences",MODE_PRIVATE).edit().putBoolean("streamStatsVisible",statsVisible).apply();telemetryHud.setVisibility(statsVisible?View.VISIBLE:View.GONE);renderTelemetryIfVisible();openMenu();});
         addAction(card,t("断开连接","Disconnect"),false,this::showEndPanel);
         focus(firstModalAction);
     }

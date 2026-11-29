@@ -41,6 +41,13 @@ public final class StreamOverlayChecks extends Instrumentation {
                     check(((View)field("loadingLayer")).getVisibility()==View.VISIBLE,"initial loading is visible");
                     check(!((Boolean)field("firstFrame")),"no fake first frame");
                     check(!((io.github.brijoe.psrift.stream.StreamWifiLock)field("streamWifiLock")).isHeld(),"presentation mode does not hold WiFi performance lock");
+                    android.widget.TextView hud=(android.widget.TextView)field("telemetryHud");
+                    Field visible=RealStreamActivity.class.getDeclaredField("statsVisible");visible.setAccessible(true);boolean originalVisible=visible.getBoolean(activity);
+                    visible.setBoolean(activity,false);hud.setText("unchanged");((RealStreamActivity)activity).updateTelemetry("hidden-refresh");
+                    check("unchanged".contentEquals(hud.getText()),"hidden HUD does not update text");
+                    visible.setBoolean(activity,true);((RealStreamActivity)activity).updateTelemetry("visible-refresh");
+                    check(hud.getText().toString().contains("visible-refresh"),"visible HUD accepts refresh");
+                    visible.setBoolean(activity,originalVisible);
                     Object engine=field("engine");
                     Field listener=engine.getClass().getDeclaredField("listener");listener.setAccessible(true);
                     io.github.brijoe.psrift.stream.NativeStreamEngine.Listener callback=(io.github.brijoe.psrift.stream.NativeStreamEngine.Listener)listener.get(engine);
