@@ -5,6 +5,9 @@ import java.util.Locale;
 
 /** UI-only telemetry from one native stats reader. Not an end-to-end latency measurement. */
 public final class StreamTelemetry {
+    private final int targetFps;
+    public StreamTelemetry(){this(60);}
+    public StreamTelemetry(int targetFps){this.targetFps=targetFps==30?30:60;}
     public static final class Snapshot {
         public final double fps, bitrateMbps, lossPercent, connectionRttMs, decodeAvgMs, decodeMaxMs, frameGapMs, audioBufferMs;
         public final boolean stale;
@@ -24,8 +27,8 @@ public final class StreamTelemetry {
             audioBufferMs = stale ? Double.NaN : t.audioBufferMs;
             if(stale) grade="stale";
             else if(samples<6 || !Double.isFinite(fps) || !Double.isFinite(lossPercent) || !Double.isFinite(decodeAvgMs)) grade="collecting";
-            else if(fps<45 || lossPercent>3 || decodeAvgMs>25 || (Double.isFinite(frameGapMs)&&frameGapMs>150)) grade="poor";
-            else if(fps<55 || lossPercent>1 || decodeAvgMs>16.67 || (Double.isFinite(frameGapMs)&&frameGapMs>80)) grade="watch";
+            else if(fps<t.targetFps*.75 || lossPercent>3 || decodeAvgMs>1500.0/t.targetFps || (Double.isFinite(frameGapMs)&&frameGapMs>150)) grade="poor";
+            else if(fps<t.targetFps*(55.0/60) || lossPercent>1 || decodeAvgMs>1000.2/t.targetFps || (Double.isFinite(frameGapMs)&&frameGapMs>80)) grade="watch";
             else grade="stable";
         }
     }

@@ -9,6 +9,12 @@ This file separates development changes from verified outcomes. A version headin
 - Restored the byte-identical official Momiji1.1.4 ARM64 JNI (`19b4d421…`) and reinstalled RP6 without uninstalling or clearing pairing data. Verified the native hash inside the actual installed APK;14JNI/backend checks passed. Native rebuild fixes/diagnostics and the buffer experiment are not active. No new stream or playability claim was made.
 - UI changes are preserved. No more native substitution, automatic streaming or version publication is implied by historical experiments below.
 
+### First-batch settings (user requested)
+
+- Added presets plus custom360p/540p/720p/1080p,30/60fps, resolution-based recommended bitrate or2–100Mbps step/quick selection. Manual changes select Custom, legacy preset requests remain unchanged.
+- Explicit SDR H264/H265 selection retained. Session requests are resolved once; display-only FIT/FILL/STRETCH and SIMPLE/DETAIL stats can change from the stream menu without reconnecting. Original reference JNI remains byte-identical.
+- RP6 installed;130bilingual Compose and70overlay checks passed without a console session.42settings and20display-bound policy checks passed;30fps heuristic no longer uses60fps thresholds. [Settings details](docs/StreamSettings.md). Stutter is not certified fixed.
+
 ### Historical development and investigations
 
 - Passive capture is now explicitly `CAPTURED_NOT_CERTIFIED` with `playabilityCertified:false`. Report analysis separates missing evidence from zero fps, exposes long sampled stalls and counts intentional plus actual PCM silence.16deterministic report tests pass; no new playback-quality PASS is implied.

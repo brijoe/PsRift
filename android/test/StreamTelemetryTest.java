@@ -23,6 +23,10 @@ public final class StreamTelemetryTest {
         check(Double.isNaN(s.bitrateMbps)&&Double.isNaN(s.lossPercent)&&Double.isNaN(s.connectionRttMs),"invalid metrics unknown");
         long n=s.samples;t.sample(8000,10,0,2,40,5,6,20,10);check(t.snapshot(8000).samples==n,"duplicate time ignored");
         check(t.summary(false,8000).contains("not end-to-end latency"),"summary qualification");
+        StreamTelemetry thirty=new StreamTelemetry(30);
+        for(int i=0;i<8;i++)thirty.sample(1000+i*500,5,0,3,30+i*15,10,15,35,10);
+        check(thirty.snapshot(4500).grade.equals("stable"),"30fps target not mislabeled poor by60fps thresholds");
+        check(Math.abs(thirty.snapshot(4500).fps-30)<.01,"30fps actual counter rate retained");
         System.out.println("StreamTelemetryTest: "+checks+" checks passed");
     }
 }

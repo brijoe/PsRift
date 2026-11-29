@@ -88,7 +88,11 @@ class NativeStreamEngine(private val listener: Listener) {
               height: Int, bitrateKbps: Int, surface: Surface) = start(host,registKey,rpKey,width,height,bitrateKbps,surface,Codec.CODEC_H264)
 
     fun start(host: String, registKey: ByteArray, rpKey: ByteArray, width: Int,
-              height: Int, bitrateKbps: Int, surface: Surface, codec: Codec) {
+              height: Int, bitrateKbps: Int, surface: Surface, codec: Codec) =
+        start(host,registKey,rpKey,width,height,bitrateKbps,surface,codec,60)
+
+    fun start(host: String, registKey: ByteArray, rpKey: ByteArray, width: Int,
+              height: Int, bitrateKbps: Int, surface: Surface, codec: Codec, fps: Int) {
         synchronized(apiLock) {
             if (disposed.get()) return
             val id = generation.incrementAndGet()
@@ -101,14 +105,14 @@ class NativeStreamEngine(private val listener: Listener) {
                 if (host.isBlank() || host.length > 253 || host.any { it.isWhitespace() || it.isISOControl() }
                     || registration.size != 16 || secret.size != 16
                     || width !in 320..1920 || height !in 180..1080
-                    || bitrateKbps !in 1000..100000 || !surface.isValid || codec==Codec.CODEC_H265_HDR) {
+                    || bitrateKbps !in 1000..100000 || (fps!=30&&fps!=60) || !surface.isValid || codec==Codec.CODEC_H265_HDR) {
                     registration.fill(0); secret.fill(0)
                     post(id) { listener.onQuit(ERROR_INVALID_ARGUMENT, true) }
                     return@submit
                 }
                 var context: Running? = null
                 try {
-                    val profile = ConnectVideoProfile(width, height, 60, bitrateKbps, codec)
+                    val profile = ConnectVideoProfile(width, height, fps, bitrateKbps, codec)
                     // JNI copies the credential arrays into its connection structure synchronously.
                     val info = ConnectInfo(true, host, registration, secret, profile, false)
                     val session = Session(info, null, false)

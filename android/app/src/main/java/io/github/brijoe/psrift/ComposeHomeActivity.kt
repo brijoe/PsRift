@@ -13,6 +13,7 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -47,6 +48,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.brijoe.psrift.stream.VideoCodecSupport
+import io.github.brijoe.psrift.stream.StreamSettingsStore
+import io.github.brijoe.psrift.stream.StreamSettings
 import io.github.brijoe.psrift.stream.StreamProfile
 import io.github.brijoe.psrift.stream.LanDiscovery
 import io.github.brijoe.psrift.stream.ConsoleStore
@@ -266,7 +269,7 @@ class ComposeHomeActivity : ComponentActivity() {
             else -> t("状态未知 · 可尝试连接", "Status unknown · Try connecting")
         }
         val picture=prefs.getString("picture","BALANCED")
-        val profile=StreamProfile.fromPreference(picture).detail(zh)
+        val profile=StreamSettingsStore.load(this).detail(zh)
         Row(Modifier.fillMaxSize().padding(start=34.dp,end=10.dp,top=16.dp,bottom=14.dp),verticalAlignment=Alignment.CenterVertically) {
             Column(Modifier.weight(1.15f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 Text(t("你的 PLAYSTATION", "YOUR PLAYSTATION"),fontSize=11.sp,letterSpacing=2.sp,color=Color(0xff91b8d7))
@@ -287,8 +290,14 @@ class ComposeHomeActivity : ComponentActivity() {
         var hud by remember { mutableStateOf(prefs.getBoolean("streamStatsVisible",false)) }
         var codec by remember { mutableStateOf(prefs.getString("videoCodec","H264") ?: "H264") }
         var codecNotice by remember { mutableStateOf("") }
-        val selectedProfile=StreamProfile.fromPreference(picture)
-        val hevcSupported=remember(picture) { VideoCodecSupport.supportsHevc(selectedProfile.width,selectedProfile.height,selectedProfile.fps) }
+        var settingRevision by remember { mutableIntStateOf(0) }
+        val selectedProfile=remember(picture,settingRevision) { StreamSettingsStore.load(this) }
+        fun customize(height:Int=selectedProfile.height,fps:Int=selectedProfile.fps,auto:Boolean=selectedProfile.bitrateAuto,bitrate:Int=selectedProfile.bitrateKbps) {
+            StreamSettingsStore.customize(this,height,fps,auto,bitrate);picture="CUSTOM";settingRevision++
+        }
+        val hevcSupported=remember(selectedProfile.width,selectedProfile.height,selectedProfile.fps) { VideoCodecSupport.supportsHevc(selectedProfile.width,selectedProfile.height,selectedProfile.fps) }
+        var displayMode by remember { mutableStateOf(prefs.getString("displayMode","FIT") ?: "FIT") }
+        var statsMode by remember { mutableStateOf(prefs.getString("statsMode","SIMPLE") ?: "SIMPLE") }
         val selectedLanguage=prefs.getString("language","system")
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical=18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Text(t("设置", "Settings"),fontSize=27.sp,fontWeight=FontWeight.Medium)
@@ -300,26 +309,54 @@ class ComposeHomeActivity : ComponentActivity() {
                     }
                 }
             }
-            Text(t("画质 · 下次连接生效", "Picture · Applies next connection"),fontSize=13.sp,color=Color(0xffbbd5ef))
-            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                for(profile in StreamProfile.values()) {
-                    val value=profile.name
-                    Action(profile.label(zh),"picture-$value",primary=picture==value){picture=value;prefs.edit().putString("picture",value).apply()}
+            Text(t("画质 · 下次连接生效", "Video · Applies next connection"),fontSize=13.sp,color=Color(0xffbbd5ef))
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                for((value,label) in listOf("SMOOTH" to t("流畅", "Smooth"),"BALANCED" to t("均衡", "Balanced"),"SHARP" to t("清晰", "Sharp"))) {
+                    Action(label,"picture-$value",primary=picture==value){picture=value;prefs.edit().putString("picture",value).apply();settingRevision++}
                 }
+                Action(t("自定义", "Custom"),"picture-CUSTOM",primary=picture=="CUSTOM"){customize()}
             }
-            Text(StreamProfile.fromPreference(picture).detail(zh),fontSize=13.sp,color=Color(0xffc3e4ff))
-            Text(t("目标不是实测值。高码率可减少复杂画面的压缩痕迹，但更依赖稳定网络。", "Requested settings, not measured results. Higher bitrate may reduce compression artifacts but needs a stable network."),fontSize=12.sp,color=Color(0xffa9bed3))
+            Text(selectedProfile.detail(zh),fontSize=13.sp,color=Color(0xffc3e4ff))
+            Text(t("分辨率", "Resolution"),fontSize=13.sp,color=Color(0xffbbd5ef))
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                for(height in listOf(360,540,720,1080)) Action("${height}p","resolution-$height",primary=selectedProfile.height==height){customize(height=height)}
+            }
+            Text(t("帧率", "Frame rate"),fontSize=13.sp,color=Color(0xffbbd5ef))
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                for(fps in listOf(30,60)) Action("$fps fps","fps-$fps",primary=selectedProfile.fps==fps){customize(fps=fps)}
+            }
+            Text(t("码率 · 目标值，不是实测", "Bitrate · Requested, not measured"),fontSize=13.sp,color=Color(0xffbbd5ef))
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                Action(t("推荐", "Recommended"),"bitrate-auto",primary=selectedProfile.bitrateAuto){customize(auto=true)}
+                for(mbps in listOf(5,10,15,20,25)) Action("$mbps Mbps","bitrate-$mbps",primary=!selectedProfile.bitrateAuto&&selectedProfile.bitrateKbps==mbps*1000){customize(auto=false,bitrate=mbps*1000)}
+            }
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
+                Action("− 1 Mbps","bitrate-minus"){customize(auto=false,bitrate=selectedProfile.bitrateKbps-1000)}
+                Text(String.format(Locale.ROOT,"%.1f Mbps",selectedProfile.bitrateKbps/1000.0),fontSize=14.sp)
+                Action("+ 1 Mbps","bitrate-plus"){customize(auto=false,bitrate=selectedProfile.bitrateKbps+1000)}
+            }
+            Text(t("自定义范围 2–100 Mbps。推荐值按分辨率选取，不会动态测网调优；手动调整会切到自定义。", "Custom range 2–100 Mbps. Recommended values follow resolution, not live network adaptation. Manual changes select Custom."),fontSize=12.sp,color=Color(0xffa9bed3))
             Text(t("编码 · 下次连接生效", "Codec · Applies next connection"),fontSize=13.sp,color=Color(0xffbbd5ef))
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                Action("H.264","codec-H264",primary=codec=="H264"){codec="H264";codecNotice="";prefs.edit().putString("videoCodec",codec).apply()}
+                Action("H.264","codec-H264",primary=codec=="H264"){codec="H264";codecNotice="";prefs.edit().putString("videoCodec",codec).apply();settingRevision++}
                 Action("H.265 / HEVC"+(if(!hevcSupported)t(" · 未报告支持", " · Not reported") else ""),"codec-H265",primary=codec=="H265") {
-                    if(hevcSupported){codec="H265";codecNotice="";prefs.edit().putString("videoCodec",codec).apply()}
+                    if(hevcSupported){codec="H265";codecNotice="";prefs.edit().putString("videoCodec",codec).apply();settingRevision++}
                     else codecNotice=t("设备未报告此画质的 H.265 解码能力，未更改设置。", "Required HEVC capability was not reported. Selection unchanged.")
                 }
             }
             Text(codecNotice.ifBlank{t("H.264 默认兼容；H.265 可作对照，不保证更低延迟。能力报告不代表实际串流已验证。", "H.264 is the compatibility default. H.265 is an optional comparison, not a latency guarantee. Reported capability is not a tested stream.")},fontSize=12.sp,color=Color(0xffa9bed3))
+            Text(t("画面比例", "Display mode"),fontSize=13.sp,color=Color(0xffbbd5ef))
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                for((mode,label) in listOf("FIT" to t("适应", "Fit"),"FILL" to t("填满裁切", "Fill / crop"),"STRETCH" to t("拉伸", "Stretch")))
+                    Action(label,"display-$mode",primary=displayMode==mode){displayMode=mode;prefs.edit().putString("displayMode",mode).apply()}
+            }
+            Text(t("适应保留完整画面；填满裁掉边缘；拉伸可能变形。也可在串流菜单即时切换。", "Fit preserves the image; Fill crops edges; Stretch may distort. Also switch in the stream menu."),fontSize=12.sp,color=Color(0xffa9bed3))
             Action(t("实时状态面板：", "Stream stats: ")+if(hud)t("显示", "Shown") else t("隐藏", "Hidden"),"statsDefault") {
                 hud=!hud;prefs.edit().putBoolean("streamStatsVisible",hud).apply()
+            }
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                for((mode,label) in listOf("SIMPLE" to t("简洁", "Simple"),"DETAIL" to t("详细", "Detailed")))
+                    Action(label,"stats-$mode",primary=statsMode==mode){statsMode=mode;prefs.edit().putString("statsMode",mode).apply()}
             }
             Text(t("包含实际码率、渲染帧率、连接 RTT、丢包与解码耗时。", "Actual bitrate, rendered fps, connection RTT, loss and decoding time."),fontSize=12.sp,color=Color(0xffa9bed3))
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {

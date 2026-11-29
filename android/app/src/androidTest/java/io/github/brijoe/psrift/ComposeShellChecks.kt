@@ -78,6 +78,8 @@ class ComposeShellChecks : Instrumentation() {
         val prefs = targetContext.getSharedPreferences("psRiftPreferences",0)
         val original = mapOf("language" to prefs.getString("language","system"), "picture" to prefs.getString("picture","BALANCED"))
         val hud = prefs.getBoolean("streamStatsVisible",false)
+        val testedKeys=setOf("picture","language","streamStatsVisible","customHeight","customFps","customBitrateAuto","customBitrateKbps","videoCodec","displayMode","statsMode")
+        val originalValues=prefs.all.filterKeys { it in testedKeys }
         val result = Bundle(); var exit = 0
         var launched = false
         try {
@@ -110,7 +112,15 @@ class ComposeShellChecks : Instrumentation() {
                 action("homeSettings"); ui { check(activity.page == "settings", "settings page") }
                 snapshot(if(language=="en") "ComposeSettingsEn" else "ComposeSettingsZh")
                 action("picture-SMOOTH"); check(prefs.getString("picture","") == "SMOOTH", "picture saved")
-                action("picture-BALANCED"); action("statsDefault"); check(prefs.getBoolean("streamStatsVisible",false) != hud, "HUD preference toggled")
+                action("picture-BALANCED")
+                action("resolution-540");action("fps-30");action("bitrate-5")
+                val custom=io.github.brijoe.psrift.stream.StreamSettingsStore.load(targetContext)
+                check(custom.preset=="CUSTOM"&&custom.width==960&&custom.height==540&&custom.fps==30&&custom.bitrateKbps==5000,"custom values reach resolved request")
+                action("bitrate-auto");check(io.github.brijoe.psrift.stream.StreamSettingsStore.load(targetContext).bitrateKbps==6000,"native recommended bitrate")
+                action("display-FILL");check(prefs.getString("displayMode","")=="FILL","display mode stored")
+                action("display-FIT");action("stats-DETAIL");check(prefs.getString("statsMode","")=="DETAIL","detailed HUD stored")
+                action("stats-SIMPLE");action("picture-BALANCED")
+                action("statsDefault"); check(prefs.getBoolean("streamStatsVisible",false) != hud, "HUD preference toggled")
                 action("statsDefault")
                 action("settingsForget")
                 ui { check(dialogFlag("forgetRequested"),"forget dialog open"); check(activity.focusedActionId=="forgetCancel","forget defaults to cancel") }
@@ -135,7 +145,9 @@ class ComposeShellChecks : Instrumentation() {
             result.putString("stream", "PASS: $checks bilingual Compose semantics checks. No stream, wake, login or credential output. Home may perform bounded passive LAN discovery. Physical gamepad navigation remains manual.\n")
         } catch (e: Throwable) { exit=1; result.putString("stream", "FAIL after $checks Compose checks: ${e.javaClass.simpleName}: ${e.message?.take(160)}\n") }
         finally {
-            prefs.edit().putString("language",original["language"]).putString("picture",original["picture"]).putBoolean("streamStatsVisible",hud).commit()
+            val restore=prefs.edit();for(key in testedKeys)restore.remove(key)
+            for((key,value) in originalValues)when(value){is String->restore.putString(key,value);is Boolean->restore.putBoolean(key,value);is Int->restore.putInt(key,value)}
+            restore.commit()
             if(launched) ui { activity.finish() }
         }
         finish(exit,result)

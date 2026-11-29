@@ -67,7 +67,10 @@ public final class RealStreamActivity extends Activity implements SurfaceHolder.
     private long lastAxisNavigation, lastFrames;
     private int lastQuitCode = Integer.MIN_VALUE;
     private boolean presentationTestMode;
-    private final StreamTelemetry telemetry=new StreamTelemetry();
+    // Network/decode parameters are immutable for this Activity's session attempt.
+    private StreamSettings streamSettings;
+    private String displayMode,statsMode;
+    private StreamTelemetry telemetry;
     private final NativeDiagnostics diagnostics=new NativeDiagnostics();
     private final Runnable refreshTelemetry=new Runnable(){public void run(){if(!closing&&!terminal){renderTelemetryIfVisible();handler.postDelayed(this,500);}}};
     private final Runnable hideStatus=()->{if(firstFrame&&modal.isEmpty()&&!terminal)statusBar.setVisibility(View.GONE);};
@@ -88,6 +91,9 @@ public final class RealStreamActivity extends Activity implements SurfaceHolder.
     }
     @Override public void onCreate(Bundle saved){
         super.onCreate(saved);
+        streamSettings=StreamSettingsStore.load(this);
+        telemetry=new StreamTelemetry(streamSettings.fps);
+        displayMode=streamSettings.displayMode;statsMode=streamSettings.statsMode;
         presentationTestMode = io.github.brijoe.psrift.BuildConfig.DEBUG && getIntent().getBooleanExtra("presentationTestMode", false);
         streamWifiLock=new StreamWifiLock(this);
         if(!presentationTestMode)streamWifiLock.acquire();
@@ -95,7 +101,7 @@ public final class RealStreamActivity extends Activity implements SurfaceHolder.
         immersive();
         statsVisible=getSharedPreferences("psRiftPreferences",MODE_PRIVATE).getBoolean("streamStatsVisible",false);
         root=new FrameLayout(this);root.setBackgroundColor(Color.BLACK);
-        videoFrame=new FrameLayout(this);root.addView(videoFrame,new FrameLayout.LayoutParams(-1,-1));
+        videoFrame=new FrameLayout(this);videoFrame.setClipChildren(true);videoFrame.setClipToPadding(true);root.addView(videoFrame,new FrameLayout.LayoutParams(-1,-1));
         video=new SurfaceView(this);
         videoFrame.addView(video,new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER));
         videoFrame.addOnLayoutChangeListener((v,l,tp,r,b,ol,ot,or,ob)->fitVideo());
@@ -223,7 +229,7 @@ public final class RealStreamActivity extends Activity implements SurfaceHolder.
     }
     private void immersive(){getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);}
     private void fitVideo(){
-        int[] size=VideoFit.inside(videoFrame.getWidth(),videoFrame.getHeight());
+        int[] size=VideoFit.forMode(videoFrame.getWidth(),videoFrame.getHeight(),displayMode);
         if(size[0]>0&&size[1]>0){FrameLayout.LayoutParams p=(FrameLayout.LayoutParams)video.getLayoutParams();if(p.width!=size[0]||p.height!=size[1]){p.width=size[0];p.height=size[1];p.gravity=Gravity.CENTER;video.setLayoutParams(p);}}
     }
     private String currentStatus(){return touchMode?t("触摸板 · 触屏滑动","Touchpad · Swipe the screen"):firstFrame?t("正在串流","Streaming"):connected?t("已连接 · 等待画面","Connected · Waiting for video"):t("正在连接 PS5…","Connecting to PS5…");}
@@ -233,10 +239,18 @@ public final class RealStreamActivity extends Activity implements SurfaceHolder.
     }
     /** Called by the native-statistics adapter; unknown/unavailable values must already be formatted as —. */
     private void renderTelemetryIfVisible(){
-        if(!closing&&!terminal&&statsVisible&&telemetryHud.getVisibility()==View.VISIBLE)
-            updateTelemetry(telemetry.format(zh(),SystemClock.elapsedRealtime()));
+        if(!closing&&!terminal&&statsVisible&&telemetryHud.getVisibility()==View.VISIBLE){
+            long now=SystemClock.elapsedRealtime();
+            if("SIMPLE".equals(statsMode)){
+                StreamTelemetry.Snapshot sample=telemetry.snapshot(now);
+                String text=statNumber(sample.bitrateMbps,1)+" Mbps · "+statNumber(sample.fps,1)+" fps\n"
+                    +t("丢包 ","Loss ")+statNumber(sample.lossPercent,2)+"% · "+t("连接 RTT ","Connection RTT ")+statNumber(sample.connectionRttMs,1)+" ms";
+                updateTelemetry(text);
+            }else updateTelemetry(telemetry.format(zh(),now));
+        }
     }
-    public void updateTelemetry(String text){if(closing||terminal||!statsVisible)return;telemetryHud.setText((text==null?t("统计不可用","Statistics unavailable"):text)+"\n"+diagnostics.format(zh(),SystemClock.elapsedRealtime()));}
+    private static String statNumber(double value,int decimals){return Double.isFinite(value)?String.format(Locale.ROOT,"%."+decimals+"f",value):"—";}
+    public void updateTelemetry(String text){if(closing||terminal||!statsVisible)return;telemetryHud.setText(text==null?t("统计不可用","Statistics unavailable"):text);}
     private GradientDrawable glass(boolean bright){
         GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,bright?new int[]{0xe5d6f3ff,0xdf9cb8eb}:new int[]{0xef263c59,0xf0152038});
         d.setCornerRadius(dp(22));d.setStroke(dp(1),bright?0xffdff7ff:0x7589b4df);return d;
@@ -281,8 +295,43 @@ public final class RealStreamActivity extends Activity implements SurfaceHolder.
         addAction(card,touchMode?t("关闭触摸板模式","Turn touchpad off"):t("触摸板模式","Touchpad mode"),false,()->{touchMode=!touchMode;dismissPanel();});
         addAction(card,t("触摸板按压","Touchpad click"),false,()->{dismissPanel();handler.post(()->pulseTouch());});
         addAction(card,statsVisible?t("隐藏实时状态","Hide live statistics"):t("显示实时状态","Show live statistics"),false,()->{statsVisible=!statsVisible;getSharedPreferences("psRiftPreferences",MODE_PRIVATE).edit().putBoolean("streamStatsVisible",statsVisible).apply();telemetryHud.setVisibility(statsVisible?View.VISIBLE:View.GONE);renderTelemetryIfVisible();openMenu();});
+        addAction(card,t("画面比例：","Display: ")+displayModeLabel(displayMode),false,this::showDisplayPanel);
+        addAction(card,t("统计模式：","Stats mode: ")+("SIMPLE".equals(statsMode)?t("简洁","Simple"):t("详细","Detailed")),false,this::showStatsPanel);
         addAction(card,t("断开连接","Disconnect"),false,this::showEndPanel);
         focus(firstModalAction);
+    }
+    private String displayModeLabel(String mode){
+        if("FILL".equals(mode))return t("填满裁切","Fill / crop");
+        if("STRETCH".equals(mode))return t("拉伸","Stretch");
+        return t("适应","Fit");
+    }
+    private void showDisplayPanel(){
+        if(closing||terminal||resting)return;
+        modal="display";
+        LinearLayout card=panel(t("画面比例","Display mode"),t("仅改变显示范围，不改变串流分辨率。填满会裁切，拉伸会变形。","Display bounds only, not stream resolution. Fill crops; stretch distorts."),true);
+        View selected=null;
+        for(String mode:new String[]{"FIT","FILL","STRETCH"}){
+            final String value=mode;
+            Button choice=addAction(card,displayModeLabel(value),value.equals(displayMode),()->{
+                displayMode=value;getSharedPreferences("psRiftPreferences",MODE_PRIVATE).edit().putString("displayMode",value).apply();fitVideo();showDisplayPanel();
+            });
+            if(value.equals(displayMode))selected=choice;
+        }
+        addAction(card,t("返回菜单","Back to menu"),false,this::openMenu);focus(selected==null?firstModalAction:selected);
+    }
+    private void showStatsPanel(){
+        if(closing||terminal||resting)return;
+        modal="stats";
+        LinearLayout card=panel(t("统计模式","Statistics mode"),t("仅调整面板显示；连接 RTT 不是端到端输入延迟。","Display only. Connection RTT is not end-to-end input latency."),true);
+        View selected=null;
+        for(String mode:new String[]{"SIMPLE","DETAIL"}){
+            final String value=mode;
+            Button choice=addAction(card,"SIMPLE".equals(value)?t("简洁","Simple"):t("详细","Detailed"),value.equals(statsMode),()->{
+                statsMode=value;getSharedPreferences("psRiftPreferences",MODE_PRIVATE).edit().putString("statsMode",value).apply();renderTelemetryIfVisible();showStatsPanel();
+            });
+            if(value.equals(statsMode))selected=choice;
+        }
+        addAction(card,t("返回菜单","Back to menu"),false,this::openMenu);focus(selected==null?firstModalAction:selected);
     }
     private void showEndPanel(){
         modal="end";LinearLayout card=panel(t("结束串流？","End this stream?"),null,false);
@@ -318,10 +367,9 @@ public final class RealStreamActivity extends Activity implements SurfaceHolder.
     private void matchStreamFrameRate(android.view.Surface surface){
         // Same seamless-only source-rate hint as the pinned upstream; never forces a black-screen mode switch.
         if(android.os.Build.VERSION.SDK_INT<30||surface==null||!surface.isValid())return;
-        StreamProfile profile=StreamProfile.fromPreference(getSharedPreferences("psRiftPreferences",0).getString("picture","BALANCED"));
         try {
-            if(android.os.Build.VERSION.SDK_INT>=31)surface.setFrameRate(profile.fps,android.view.Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE,android.view.Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS);
-            else surface.setFrameRate(profile.fps,android.view.Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE);
+            if(android.os.Build.VERSION.SDK_INT>=31)surface.setFrameRate(streamSettings.fps,android.view.Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE,android.view.Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS);
+            else surface.setFrameRate(streamSettings.fps,android.view.Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE);
         } catch(IllegalArgumentException|IllegalStateException ignored) { /* Unsupported hints must not abort streaming. */ }
     }
     @Override public void surfaceCreated(SurfaceHolder holder){
@@ -342,13 +390,12 @@ public final class RealStreamActivity extends Activity implements SurfaceHolder.
         }
         started=true;showStatus(t("正在连接 PS5…","Connecting to PS5…"),false);
         showLoading(t("正在建立串流","Starting your stream"),t("连接主机并准备音视频","Connecting and preparing audio and video"));
-        StreamProfile profile=StreamProfile.fromPreference(getSharedPreferences("psRiftPreferences",0).getString("picture","BALANCED"));
-        boolean hevc="H265".equals(getSharedPreferences("psRiftPreferences",0).getString("videoCodec","H264"));
-        if(hevc&&!VideoCodecSupport.supportsHevc(profile.width,profile.height,profile.fps)){
+        boolean hevc="H265".equals(streamSettings.codec);
+        if(hevc&&!VideoCodecSupport.supportsHevc(streamSettings.width,streamSettings.height,streamSettings.fps)){
             showResult(t("当前设备未报告所需 H.265 解码能力","Required H.265 decoding capability unavailable"),t("请在设置切回 H.264 后重试","Select H.264 in Settings, then retry"),false);return;
         }
         byte[] registration=store.getRegistKey(),secret=store.getRpKey();
-        try{engine.start(store.getHost(),registration,secret,profile.width,profile.height,profile.bitrateKbps,holder.getSurface(),hevc?com.metallic.chiaki.lib.Codec.CODEC_H265:com.metallic.chiaki.lib.Codec.CODEC_H264);}
+        try{engine.start(store.getHost(),registration,secret,streamSettings.width,streamSettings.height,streamSettings.bitrateKbps,holder.getSurface(),hevc?com.metallic.chiaki.lib.Codec.CODEC_H265:com.metallic.chiaki.lib.Codec.CODEC_H264,streamSettings.fps);}
         finally{Arrays.fill(registration,(byte)0);Arrays.fill(secret,(byte)0);}
     }
     @Override public void surfaceChanged(SurfaceHolder holder,int format,int width,int height){matchStreamFrameRate(holder.getSurface());if(engine!=null&&!closing&&!terminal)engine.setSurface(holder.getSurface());}
@@ -356,7 +403,7 @@ public final class RealStreamActivity extends Activity implements SurfaceHolder.
     private void back(){
         if(closing||resting)return;
         if(isLoading()&&modal.isEmpty()){cancelLoading();return;}
-        switch(modal){case "pin":finish();return;case "rest":showEndPanel();return;case "end":openMenu();return;case "menu":dismissPanel();return;case "result":finish();return;default:openMenu();}
+        switch(modal){case "pin":finish();return;case "rest":showEndPanel();return;case "end":case "display":case "stats":openMenu();return;case "menu":dismissPanel();return;case "result":finish();return;default:openMenu();}
     }
     private boolean systemKey(int key){return key==KeyEvent.KEYCODE_HOME||key==KeyEvent.KEYCODE_POWER||key==KeyEvent.KEYCODE_VOLUME_UP||key==KeyEvent.KEYCODE_VOLUME_DOWN||key==KeyEvent.KEYCODE_VOLUME_MUTE;}
     private boolean gameKey(int key){return key>=KeyEvent.KEYCODE_BUTTON_A&&key<=KeyEvent.KEYCODE_BUTTON_MODE||key>=KeyEvent.KEYCODE_DPAD_UP&&key<=KeyEvent.KEYCODE_DPAD_RIGHT||key==KeyEvent.KEYCODE_MENU;}

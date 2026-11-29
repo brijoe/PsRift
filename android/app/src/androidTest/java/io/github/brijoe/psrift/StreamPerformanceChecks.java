@@ -36,7 +36,7 @@ public final class StreamPerformanceChecks extends Instrumentation {
             if(!new ConsoleStore(getTargetContext()).isPaired())throw new IllegalStateException("not-paired");
             String nativeSha256=nativeFingerprint();
             android.content.SharedPreferences preferences=getTargetContext().getSharedPreferences("psRiftPreferences",0);
-            io.github.brijoe.psrift.stream.StreamProfile requested=io.github.brijoe.psrift.stream.StreamProfile.fromPreference(preferences.getString("picture","BALANCED"));
+            io.github.brijoe.psrift.stream.StreamSettings requested=io.github.brijoe.psrift.stream.StreamSettingsStore.load(getTargetContext());
             String requestedCodec=preferences.getString("videoCodec","H264");
             activity=startActivitySync(new Intent().setClassName(getTargetContext().getPackageName(),RealStreamActivity.class.getName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             waitForIdleSync();final Activity target=activity;

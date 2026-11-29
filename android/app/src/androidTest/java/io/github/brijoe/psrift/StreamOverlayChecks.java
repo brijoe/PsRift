@@ -48,6 +48,12 @@ public final class StreamOverlayChecks extends Instrumentation {
                     visible.setBoolean(activity,true);((RealStreamActivity)activity).updateTelemetry("visible-refresh");
                     check(hud.getText().toString().contains("visible-refresh"),"visible HUD accepts refresh");
                     visible.setBoolean(activity,originalVisible);
+                    io.github.brijoe.psrift.stream.StreamSettings frozen=(io.github.brijoe.psrift.stream.StreamSettings)field("streamSettings");
+                    android.content.SharedPreferences p=getTargetContext().getSharedPreferences("psRiftPreferences",0);
+                    String oldPicture=p.getString("picture","BALANCED");
+                    p.edit().putString("picture",frozen.preset.equals("SMOOTH")?"SHARP":"SMOOTH").commit();
+                    try{check(field("streamSettings")==frozen,"session network request stays frozen after preference change");}
+                    finally{p.edit().putString("picture",oldPicture).commit();}
                     Object engine=field("engine");
                     Field listener=engine.getClass().getDeclaredField("listener");listener.setAccessible(true);
                     io.github.brijoe.psrift.stream.NativeStreamEngine.Listener callback=(io.github.brijoe.psrift.stream.NativeStreamEngine.Listener)listener.get(engine);
@@ -58,6 +64,8 @@ public final class StreamOverlayChecks extends Instrumentation {
                 } catch(Exception e){throw new AssertionError(e);}});
                 call("openMenu");modal("menu");
                 ui(()->{View focus=activity.getCurrentFocus();check(focus instanceof Button,"menu has focused button");});
+                call("showDisplayPanel");modal("display");key(KeyEvent.KEYCODE_BUTTON_B);modal("menu");
+                call("showStatsPanel");modal("stats");key(KeyEvent.KEYCODE_BUTTON_B);modal("menu");
                 key(KeyEvent.KEYCODE_BUTTON_B);modal("");call("openMenu");call("showEndPanel");modal("end");
                 call("showRestPanel");modal("rest");
                 ui(()->{View f=activity.getCurrentFocus();check(f instanceof Button&&((Button)f).getText().toString().equals(language.equals("en")?"Cancel":"取消"),"rest defaults cancel");});
