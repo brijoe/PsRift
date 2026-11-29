@@ -9,8 +9,13 @@ import android.os.Build;
 public final class VideoCodecSupport {
     private VideoCodecSupport(){}
     public static boolean supportsHevc(int width,int height,int fps){
-        try {
-            for(MediaCodecInfo codec:new MediaCodecList(MediaCodecList.REGULAR_CODECS).getCodecInfos()) {
+        if(width<=0||height<=0||fps<=0)return false;
+        final MediaCodecInfo[] codecs;
+        try { codecs=new MediaCodecList(MediaCodecList.REGULAR_CODECS).getCodecInfos(); }
+        catch(RuntimeException unavailable){return false;}
+        for(MediaCodecInfo codec:codecs) {
+            if(codec==null)continue;
+            try {
                 if(codec.isEncoder())continue;
                 if(Build.VERSION.SDK_INT>=29&&!codec.isHardwareAccelerated())continue;
                 for(String type:codec.getSupportedTypes()) {
@@ -18,8 +23,8 @@ public final class VideoCodecSupport {
                     MediaCodecInfo.VideoCapabilities video=codec.getCapabilitiesForType(type).getVideoCapabilities();
                     if(video!=null&&video.areSizeAndRateSupported(width,height,fps))return true;
                 }
-            }
-        } catch(RuntimeException ignored) { /* Unavailable must never become a positive capability. */ }
+            } catch(RuntimeException ignored) { /* A broken candidate does not hide later valid decoders. */ }
+        }
         return false;
     }
 }

@@ -23,6 +23,8 @@ PsRift now exposes H264(default) and optional H265/HEVC in Settings, without cha
 
 The former NativeStreamEngine start signature still defaults to H264. An explicit-codec overload now passes the selected SDR codec into ConnectVideoProfile, and instrumentation reports `requestedCodec`.15backend checks passed on RP6, including HEVC preset preservation; no real HEVC session or audible improvement is claimed. New settings were updated in the background without launching an Activity.
 
+Codec-query robustness is covered by13host API-double checks: invalid dimensions/rate, encoder/software filtering, unsupported types, missing capabilities, list failure and a broken candidate followed by a valid decoder. A single failing candidate no longer masks later valid decoders. These tests are not hardware capability or HEVC-playback evidence; Android build passes.
+
 ## Upstream configuration discrepancy identified
 
 Momiji StreamActivity acquires `WIFI_MODE_FULL_LOW_LATENCY` from Android29 (older Android uses HIGH_PERF) during visible streaming. PsRift had omitted this platform hint. The pending correction adds only WAKE_LOCK permission and a session-scoped non-reference-counted WifiLock, releases on cancellation/result/pause/destroy, and avoids acquiring it in presentation-only checks. It does not force Wi-Fi on, change access points, hold a CPU wake lock, or modify global power settings.
