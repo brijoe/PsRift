@@ -28,6 +28,8 @@ In [Momiji frameprocessor.c](../vendor/momiji/lib/src/frameprocessor.c), `chiaki
 
 This is a focused bounds-hardening candidate, independent of desktop rendering. Source review identifies an unsafe boundary, not evidence that malformed input triggered the user's playback issue. It is not silently patched into the current official library.
 
+`python3 scripts/testFrameUnitBounds.py` now compiles the exact current function with small host API doubles. A physically allocated sentinel beyond the declared logical slot count demonstrates that equality is wrongly accepted without performing an actual out-of-allocation access. The candidate guards reject equal logical bounds, a packet-count inconsistency, and duplicate/empty/oversize/outside units while retaining a valid unit. This host regression passes and is included in non-device gates. It does not apply a patch to vendor or the packaged so, and does not prove this condition occurred during the user's stuttering session.
+
 ### 4. Audio jitter handling requires decoder cooperation
 
 [Chiaki-ng audioreceiver.c](https://github.com/chiaki-ng/chiaki-ng/blob/v1.10.1/lib/src/audioreceiver.c) adds an8-slot compressed-audio jitter buffer with a3-frame prefill, sequence-aware delivery/deduplication and explicit missing-frame delivery via `frame_cb(NULL,0,...)`. It removes delivered owned buffers and invokes the frame callback outside the receiver mutex. This differs from the current Momiji receiver's immediate older/newer-frame handling.

@@ -54,6 +54,7 @@ gate('javascript-core', ['npm', 'test'])
 gate('prototype-consistency', ['npm', 'run', 'check:build'])
 for name, script in [('native-provenance', 'verifyNative.py'),
                      ('audio-unlock-fault', 'testAudioDecoderUnlock.py'),
+                     ('frame-unit-boundary-candidate', 'testFrameUnitBounds.py'),
                      ('audio-ring-integration', 'testAudioBufferNative.py'),
                      ('wifi-lease-ownership', 'testStreamWifiLock.py'),
                      ('codec-capability-boundaries', 'testVideoCodecSupport.py'),
