@@ -4,7 +4,14 @@ This file separates development changes from verified outcomes. A version headin
 
 ## Unreleased — 0.3.0-preview.1
 
-### Current rollback (user requested)
+### Current official Momiji v1.1.5 alignment (user requested)
+
+- Switched the packaged ARM64 JNI to the unmodified official Momiji1.1.5 artifact, SHA256 `932bf0dca10e0d9f5443b0f622c3e7aa7f8a7ec45fc9cf283712a6ae1bc9bcdc`; source pin `126bb0da0851a6260237cc8fc0b39ebb40a66a62` / tag `v1.1.5`. [BackendManifest](android/native/BackendManifest.json) is authoritative.
+- Verified official APK size14259298bytes, SHA256 `8005d60b01775e6cbdf2cd5963e70c0370d1653fd8dacfab7974792c99bc5ca8`, and signer certificate SHA256 `d0e5ef0d6627e1177b7acb9ff1c1288695770bf2febd607115479b7bb7c9c5b8`. This is an upstream artifact, not a local patched rebuild.
+- Upstream audio-decoder changes fix exit freezing/non-response, including cleanup after input-buffer failure and bounded shutdown; JNI source interface is unchanged. They do not certify lower playback latency or cured audio/video stutter.
+- v1.1.5 app/test build and RP6 update succeeded; actual installed `base.apk` JNI hash matched the official artifact, and14NativeBackendChecks passed (JNI profile/load, absent experimental export and OAuth parser). No data clearing, automatic reconnect or console rest occurred. Playback improvement is still unverified. Existing Release remains unpublished.
+
+### Historical v1.1.4 rollback (user requested)
 
 - Restored the byte-identical official Momiji1.1.4 ARM64 JNI (`19b4d421…`) and reinstalled RP6 without uninstalling or clearing pairing data. Verified the native hash inside the actual installed APK;14JNI/backend checks passed. Native rebuild fixes/diagnostics and the buffer experiment are not active. No new stream or playability claim was made.
 - UI changes are preserved. No more native substitution, automatic streaming or version publication is implied by historical experiments below.
@@ -12,7 +19,7 @@ This file separates development changes from verified outcomes. A version headin
 ### First-batch settings (user requested)
 
 - Added presets plus custom360p/540p/720p/1080p,30/60fps, resolution-based recommended bitrate or2–100Mbps step/quick selection. Manual changes select Custom, legacy preset requests remain unchanged.
-- Explicit SDR H264/H265 selection retained. Session requests are resolved once; display-only FIT/FILL/STRETCH and SIMPLE/DETAIL stats can change from the stream menu without reconnecting. Original reference JNI remains byte-identical.
+- Explicit SDR H264/H265 selection retained. Session requests are resolved once; display-only FIT/FILL/STRETCH and SIMPLE/DETAIL stats can change from the stream menu without reconnecting. At that milestone, the original v1.1.4 reference JNI remained byte-identical; current v1.1.5 alignment is described above.
 - RP6 installed;130bilingual Compose and70overlay checks passed without a console session.42settings and20display-bound policy checks passed;30fps heuristic no longer uses60fps thresholds. [Settings details](docs/StreamSettings.md). Stutter is not certified fixed.
 
 ### Historical development and investigations
@@ -23,7 +30,7 @@ This file separates development changes from verified outcomes. A version headin
 - Installed official Momiji1.1.4 side-by-side on RP6 for a [reference comparison](docs/ReferenceComparison.md). Pairing remains user-owned; no performance outcome from the reference app is yet established.
 
 - Audio/video stutter remains an active user-reported defect, not certified as fixed. The seamless-only60fps Surface hint matches upstream; subsequent rebuilt-JNI installation and passive playback are recorded separately from the earlier skipped install.
-- Rebuilt and installed the pinned native backend from source on ARM64 Ubuntu with Clang18.1.3/LLD18, verified official NDK r26b sysroot/compiler-rt/static libc++, Android API26/ARM64. Applied the audio timeout-unlock fix and additive native diagnostics. Current stripped JNI SHA256: `70a308ef1e9096f310a05a7341e74637d492b4d908d7d25268532e5971b300f8`. The earlier unmodified APK-extracted `19b4d421…` JNI remains backed-up provenance/fallback history. See [Native rebuild](docs/NativeRebuild.md).
+- Rebuilt and installed the pinned native backend from source on ARM64 Ubuntu with Clang18.1.3/LLD18, verified official NDK r26b sysroot/compiler-rt/static libc++, Android API26/ARM64. Applied the audio timeout-unlock fix and additive native diagnostics. Historical withdrawn stripped JNI SHA256: `70a308ef1e9096f310a05a7341e74637d492b4d908d7d25268532e5971b300f8`. The earlier unmodified APK-extracted `19b4d421…` JNI remains backed-up provenance/fallback history. See [Native rebuild](docs/NativeRebuild.md).
 - A separate fresh source-tree build applied the patches and fully linked after an interrupted scripted invocation was resumed manually; no unattended one-shot script or bit-identical-build claim is made. The verification artifact did not replace the current JNI.
 - The first90-second RP6 passive run produced video at about3s and returned real schema1/16-long diagnostic samples. It still recorded481 audio underflows/81792 missing sample frames, with0 audio/video input-buffer failures. **The lock fix did not resolve stutter; neither root cause nor audible quality is confirmed.**
 
@@ -49,7 +56,7 @@ This file separates development changes from verified outcomes. A version headin
 - Version publication is paused at the user's request; source updates and device tests continue, with the existing Release draft kept unpublished.
 - No SteamOS/x86-64 handheld or Gaming Mode result is established. Host compilation or headless startup, if completed, must identify its architecture and remain separately labelled.
 - Compose UI/Foundation `1.13.0-beta01` and Material 3 `1.5.0-beta01` are pre-release dependencies. This preview is not a stable/store-certified product.
-- Current ARM64 JNI is source-rebuilt from pinned Momiji v1.1.4 with local patches and verified NDK target inputs; the earlier release artifact is historical fallback provenance. Corresponding source, fixed submodule revisions, patches and notices must accompany any future distribution. Rebuilt-native diagnostics expose actual audio shortfalls; they do not certify audible quality or playability.
+- The historical source-rebuilt v1.1.4 JNI used local patches and verified NDK target inputs, then was withdrawn. Current v1.1.5 uses an unmodified official artifact with no local native patches. Corresponding source, fixed submodule revisions and notices must accompany any future distribution. Historical rebuilt-native diagnostics expose actual audio shortfalls; they do not certify current audible quality or playability.
 - No GitHub Actions deployment, release-key signing or published GitHub Release is asserted by this changelog.
 
 ## 0.2.3-lan-wake — development milestone

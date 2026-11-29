@@ -1,6 +1,8 @@
 # Android native rebuild (development history)
 
-**Current rollback:** at the user's explicit request, the packaged JNI is restored byte-for-byte from official Momiji1.1.4 (`19b4d421bb3b4ef6733e19622eded41b10e91ecbde2747a49832042ce6e7f084`). The source-built70a library and buffering experiments below are historical investigations, not the active packaged backend. Their native patches and additional diagnostic exports are not applied to the current library. Rebuild scripts are retained for history only; do not automatically substitute their output.
+**Current alignment:** the user requested official Momiji v1.1.5. The packaged ARM64 JNI is the unmodified official artifact (`932bf0dca10e0d9f5443b0f622c3e7aa7f8a7ec45fc9cf283712a6ae1bc9bcdc`), with corresponding source pin `126bb0da0851a6260237cc8fc0b39ebb40a66a62`. The [backend manifest](../android/native/BackendManifest.json) is authoritative. This is not a local v1.1.5 rebuild or patch application. The package built and installed on RP6, the actual installed `base.apk` native-entry hash matched the official artifact, and14backend checks passed. No automatic reconnect, console rest or data clearing was performed; no live playback-improvement claim follows. Upstream v1.1.5 fixes exit freezing/non-response, not proven playback-stutter improvement.
+
+The earlier official v1.1.4 rollback (`19b4d421bb3b4ef6733e19622eded41b10e91ecbde2747a49832042ce6e7f084`), source-built70a library and buffering experiments below are historical. Their local patches and extra diagnostics are not applied to the current library. Retained rebuild scripts target the previous v1.1.4 pin and must not be automatically applied to v1.1.5 or substituted into the package. Release publication remains paused.
 
 ## Toolchain used
 

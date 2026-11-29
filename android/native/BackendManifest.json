@@ -1,13 +1,14 @@
 {
-  "upstream": "Momiji v1.1.4",
-  "upstreamCommit": "4ffeb8722368002343178c00913c447f33d3f5e7",
+  "upstream": "Momiji v1.1.5",
+  "upstreamCommit": "126bb0da0851a6260237cc8fc0b39ebb40a66a62",
   "abi": "arm64-v8a",
   "nativeRebuilt": false,
-  "artifactOrigin": "Unmodified lib/arm64-v8a/libchiaki-jni.so from official Momiji v1.1.4 APK; restored at user request",
-  "upstreamApkSha256": "a33e354b68a2ff093fa845a8a1bd621f70d40d16d2ae0c9377764a33d869f5e7",
-  "sha256": "19b4d421bb3b4ef6733e19622eded41b10e91ecbde2747a49832042ce6e7f084",
+  "artifactOrigin": "Unmodified lib/arm64-v8a/libchiaki-jni.so from official Momiji v1.1.5 APK",
+  "upstreamApkSha256": "8005d60b01775e6cbdf2cd5963e70c0370d1653fd8dacfab7974792c99bc5ca8",
+  "upstreamSignerCertificateSha256": "d0e5ef0d6627e1177b7acb9ff1c1288695770bf2febd607115479b7bb7c9c5b8",
+  "sha256": "932bf0dca10e0d9f5443b0f622c3e7aa7f8a7ec45fc9cf283712a6ae1bc9bcdc",
   "patches": {},
   "diagnosticsSchema": 0,
   "stutterResolved": false,
-  "rollbackFromSha256": "70a308ef1e9096f310a05a7341e74637d492b4d908d7d25268532e5971b300f8"
+  "previousReferenceSha256": "19b4d421bb3b4ef6733e19622eded41b10e91ecbde2747a49832042ce6e7f084"
 }

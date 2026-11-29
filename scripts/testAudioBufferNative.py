@@ -12,7 +12,9 @@ with tempfile.TemporaryDirectory(prefix='PsRiftNativeRing-') as temp:
     rel=Path('android/app/src/main/cpp')
     (tree/rel).mkdir(parents=True)
     files=['audio-decoder.c','audio-decoder.h','video-decoder.c','video-decoder.h','audio-output.cpp','audio-output.h','chiaki-jni.c','circular-buf.hpp','circular-fifo.hpp']
-    for name in files:shutil.copyfile(root/'vendor/momiji'/rel/name,tree/rel/name)
+    for name in files:
+        data=subprocess.check_output(['git','show','4ffeb8722368002343178c00913c447f33d3f5e7:'+str(rel/name)],cwd=root/'vendor/momiji')
+        (tree/rel/name).write_bytes(data)  # Historical experiment remains tied to1.1.4; never patch current1.1.5.
     for name in ['momiji-audio-decoder-timeout-unlock.patch','momiji-native-diagnostics.patch','momiji-audio-buffer-experiment.patch']:
         patch=root/'patches'/name
         subprocess.run(['patch','--batch','--forward','--dry-run','-p1','-i',str(patch)],cwd=tree,check=True,stdout=subprocess.DEVNULL)

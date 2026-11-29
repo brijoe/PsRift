@@ -7,7 +7,8 @@ import tempfile
 
 root=Path(__file__).resolve().parents[1]
 relative='android/app/src/main/cpp/audio-decoder.c'
-source=(root/'vendor/momiji'/relative).read_text()
+# Historical regression:1.1.5 already contains this fix. Do not reapply the old patch to it.
+source=subprocess.check_output(['git','show','4ffeb8722368002343178c00913c447f33d3f5e7:'+relative],cwd=root/'vendor/momiji',text=True)
 needle='\t\t\tCHIAKI_LOGE(decoder->log, "Failed to get input audio buffer");\n\t\t\treturn;'
 assert source.count(needle)==1,'Pinned branch changed: review test and patch'
 patched=source.replace(needle,needle.replace('return;','goto beach;'))
@@ -59,4 +60,7 @@ with tempfile.TemporaryDirectory(prefix='PsRiftAudioUnlock-') as temp:
   result=subprocess.run([str(executable)],capture_output=True,text=True)
   print(name+': '+result.stdout.strip())
   if result.returncode!=expected:raise SystemExit('Unexpected fault-injection result')
-print('Confirmed pinned-source timeout lock leak and validated one-line fix. This test does not modify the packaged JNI.')
+print('Historical1.1.4 bug reproduced; cleanup patch passes. Verifying current1.1.5 retains cleanup:')
+current=(root/'vendor/momiji'/relative).read_text()
+assert needle not in current and needle.replace('return;','goto beach;') in current
+print('PASS: current upstream already includes timeout-unlock fix; no local patch applied to packaged JNI.')

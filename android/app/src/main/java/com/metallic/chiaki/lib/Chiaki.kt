@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
-// Derived from Momiji 1.1.4; PsRift removes Parcelable for local-only JNI transport.
+// Derived from Momiji 1.1.5 (bindings unchanged from1.1.4); PsRift removes Parcelable for local-only JNI transport.
 package com.metallic.chiaki.lib
 
 import android.util.Log

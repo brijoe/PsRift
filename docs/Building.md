@@ -63,26 +63,33 @@ Instrumentation is selected with the `psRiftTestRunner` Gradle property. Build t
 
 ## Native backend provenance
 
-**Current packaged backend — explicit user rollback:** unmodified `lib/arm64-v8a/libchiaki-jni.so` from official Momiji1.1.4 APK, SHA256 `19b4d421bb3b4ef6733e19622eded41b10e91ecbde2747a49832042ce6e7f084`. The actual RP6-installed base.apk was pulled and its native entry hash matched. No native patches or extra diagnostics are active. `verifyNative.py` and BackendManifest now enforce this reference library. The source-rebuild description/table below are retained as historical investigation, not the current packaged artifact.
+**Current packaged backend — user-requested v1.1.5 alignment:** unmodified `lib/arm64-v8a/libchiaki-jni.so` from the official Momiji1.1.5 APK. It has not been locally patched or source-rebuilt. The [backend manifest](../android/native/BackendManifest.json) is authoritative for current identity and the verifier must agree with it.
 
+| Verified official input | Value |
+|---|---|
+| Source tag / commit | `v1.1.5` / `126bb0da0851a6260237cc8fc0b39ebb40a66a62` |
+| APK size | 14259298 bytes |
+| APK SHA-256 | `8005d60b01775e6cbdf2cd5963e70c0370d1653fd8dacfab7974792c99bc5ca8` |
+| Signer certificate SHA-256 | `d0e5ef0d6627e1177b7acb9ff1c1288695770bf2febd607115479b7bb7c9c5b8` |
+| ARM64 JNI SHA-256 | `932bf0dca10e0d9f5443b0f622c3e7aa7f8a7ec45fc9cf283712a6ae1bc9bcdc` |
 
-Android JNI bindings and the native backend derive from **Momiji v1.1.4 / Chiaki**, pinned to commit:
+Official release: [Momiji v1.1.5](https://github.com/yazanj082/momiji/releases/tag/v1.1.5). Source review found changes only in native `audio-decoder.c`/`.h` between the pinned versions, with the JNI interface unchanged. The upstream fix routes input-buffer failure through mutex cleanup and bounds decoder shutdown waits (300ms input/100ms output), with shutdown signalling and codec stop. Its stated purpose is exit freezing/non-response; it does not establish lower playback latency or cured audio/video stutter. The v1.1.5 app/test package built and installed on RP6. The actual device `base.apk` was pulled and its ARM64 native entry matched SHA256 `932bf0dca10e0d9f5443b0f622c3e7aa7f8a7ec45fc9cf283712a6ae1bc9bcdc`;14NativeBackendChecks passed for JNI profiles, OAuth callback validation and absence of the experimental export. No automatic reconnect, console rest or data clearing occurred. This is install/ABI evidence, not a real playback or latency improvement result. Release publication remains paused.
 
-```text
-4ffeb8722368002343178c00913c447f33d3f5e7
-```
+### Historical v1.1.4 rebuild and rollback
 
-The current ARM64 `libchiaki-jni.so` was **rebuilt from this pinned native source on ARM64 Ubuntu24.04/proot**, with the [audio-unlock fix](../patches/momiji-audio-decoder-timeout-unlock.patch) and [additive diagnostics](../patches/momiji-native-diagnostics.patch). It uses Ubuntu ARM64 Clang18.1.3/LLD18 with the official NDK r26b (`26.1.10909125`) Android sysroot, compiler-rt and static libc++. Target: Android API26, `arm64-v8a`; Android-system dynamic dependencies were checked, with no glibc or separately packaged shared libc++ dependency. This is an adapted cross-toolchain build, **not a bit-identical reproduction of the upstream APK**.
+The earlier unmodified v1.1.4 reference JNI (`19b4d421…`) was installed and verified on RP6 during the rollback. That result is historical, not verification of v1.1.5. Earlier source rebuilds used Momiji v1.1.4 commit `4ffeb8722368002343178c00913c447f33d3f5e7`; the retained rebuild scripts/patches target that history and must not be automatically applied to the newer pin.
+
+The historical ARM64 `libchiaki-jni.so` was **rebuilt from that v1.1.4 native source on ARM64 Ubuntu24.04/proot**, with the [audio-unlock fix](../patches/momiji-audio-decoder-timeout-unlock.patch) and [additive diagnostics](../patches/momiji-native-diagnostics.patch). It uses Ubuntu ARM64 Clang18.1.3/LLD18 with the official NDK r26b (`26.1.10909125`) Android sysroot, compiler-rt and static libc++. Target: Android API26, `arm64-v8a`; Android-system dynamic dependencies were checked, with no glibc or separately packaged shared libc++ dependency. This is an adapted cross-toolchain build, **not a bit-identical reproduction of the upstream APK**.
 
 The official NDK archive's expected size669320864 bytes and repository SHA1 `fdf33d9f6c1b3f16e5459d53a82c7d2201edbcc4` were verified before extraction. See [Native rebuild](NativeRebuild.md#toolchain-used) for download/metadata URLs and full provenance.
 
 | Artifact / role | SHA-256 |
 |---|---|
-| Current source-rebuilt diagnostic ARM64 JNI, stripped | `70a308ef1e9096f310a05a7341e74637d492b4d908d7d25268532e5971b300f8` |
+| Historical withdrawn source-rebuilt diagnostic ARM64 JNI, stripped | `70a308ef1e9096f310a05a7341e74637d492b4d908d7d25268532e5971b300f8` |
 | Earlier upstream `momiji-1.1.4.apk` — provenance history | `a33e354b68a2ff093fa845a8a1bd621f70d40d16d2ae0c9377764a33d869f5e7` |
 | Earlier unmodified upstream ARM64 JNI — backed-up fallback history | `19b4d421bb3b4ef6733e19622eded41b10e91ecbde2747a49832042ce6e7f084` |
 
-Verify the current artifact before packaging:
+Verify the current v1.1.5 artifact before packaging (the historical table above is not the active expected hash):
 
 ```sh
 python3 scripts/verifyNative.py
@@ -90,7 +97,7 @@ python3 scripts/verifyNative.py
 
 The [verification script](../scripts/verifyNative.py) only verifies the pinned binary hash. It does not audit source/binary equivalence, native security, ABI behavior or performance. Any replacement must update provenance deliberately and verify compatibility with the JNI bindings; do not package an arbitrary library under the same filename.
 
-The corresponding source and upstream build configuration are in the [pinned submodule](../vendor/momiji); retain all nested dependency revisions and local patches. The first complete native rebuild succeeded using staged commands with the adapted ARM64 toolchain above. The [native build script](../scripts/buildNativeArm64.py) stages a new source tree, applies the patches, builds and checks the JNI, and records a manifest without automatically replacing the packaged library. A separate fresh source tree has also applied the patches and completed the full native link after an interrupted scripted invocation was resumed manually with `cmake --build`. This validates that fresh-tree build path, not unattended one-shot script completion or bit-identical reproduction; the separately built verification artifact did not replace the current installed JNI. Commands, prerequisites and ABI checks are in [Native rebuild](NativeRebuild.md#build-inputs-and-command). The upstream Gradle/NDK-host build path is separate and was not the route used on this ARM64 host; bit-for-bit reproducibility is not claimed.
+The current corresponding source and upstream build configuration are in the [pinned submodule](../vendor/momiji); retain all nested dependency revisions. The following build evidence concerns the previous v1.1.4 experimental tree, not a v1.1.5 source rebuild. The first complete native rebuild succeeded using staged commands with the adapted ARM64 toolchain above. The [native build script](../scripts/buildNativeArm64.py) stages a new source tree, applies the patches, builds and checks the JNI, and records a manifest without automatically replacing the packaged library. A separate fresh source tree has also applied the patches and completed the full native link after an interrupted scripted invocation was resumed manually with `cmake --build`. This validates that fresh-tree build path, not unattended one-shot script completion or bit-identical reproduction; the separately built verification artifact did not replace the current installed JNI. Commands, prerequisites and ABI checks are in [Native rebuild](NativeRebuild.md#build-inputs-and-command). The upstream Gradle/NDK-host build path is separate and was not the route used on this ARM64 host; bit-for-bit reproducibility is not claimed.
 
 The rebuilt diagnostic JNI was installed on RP6 and exercised by a90-second passive stream, including schema1 diagnostics from its new export. That proves the new library ran, not that audible stutter is fixed:481 audio underflows and81792 missing sample frames were observed, with0 audio/video input-buffer failures. See [native device evidence](NativeRebuild.md#first-real-device-run) and [Testing](Testing.md#active-audiovideo-acceptance-issue). GitHub Release publication remains paused.
 

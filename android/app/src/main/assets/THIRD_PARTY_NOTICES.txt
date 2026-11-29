@@ -1,6 +1,6 @@
-PsRift 0.2.0 LAN development build
-Backend: Chiaki / Momiji 1.1.4
-Commit: 4ffeb8722368002343178c00913c447f33d3f5e7
+PsRift Android development build
+Backend: Chiaki / Momiji 1.1.5
+Commit: 126bb0da0851a6260237cc8fc0b39ebb40a66a62
 License: GNU AGPLv3 plus OpenSSL additional permission (see COPYING).
 Corresponding source: https://github.com/brijoe/PsRift/tree/main/vendor/momiji
 Dependencies: Oboe (Apache-2.0), curl, mbedTLS (Apache-2.0), nanopb (zlib), Jerasure/gf-complete, json-c, miniupnpc. Exact pinned source and notices in vendor/momiji submodules.

@@ -390,7 +390,7 @@ class ComposeHomeActivity : ComponentActivity() {
             Text("PsRift ${BuildConfig.VERSION_NAME}",fontSize=27.sp)
             Text(t("掌机优先的 PS5 局域网串流客户端。", "A handheld-first PS5 LAN streaming client."),fontSize=15.sp)
             Text(t("预发布版本。用户已确认真实出图与待机唤醒；音频体验、实体按键、不同网络仍需继续验证。", "Prerelease. Live video and LAN wake have user confirmation. Audio experience, physical controls and different networks still need validation."),color=Color(0xffa9bed3),fontSize=13.sp)
-            Text(t("串流：Chiaki / Momiji 1.1.4 · GNU AGPLv3 + OpenSSL 附加许可。非 Sony 官方产品。", "Streaming: Chiaki / Momiji 1.1.4 · GNU AGPLv3 with OpenSSL additional permission. Not affiliated with Sony."),fontSize=13.sp)
+            Text(t("串流：Chiaki / Momiji 1.1.5 · GNU AGPLv3 + OpenSSL 附加许可。非 Sony 官方产品。", "Streaming: Chiaki / Momiji 1.1.5 · GNU AGPLv3 with OpenSSL additional permission. Not affiliated with Sony."),fontSize=13.sp)
             Text("github.com/brijoe/PsRift",fontSize=13.sp,color=Color(0xffbbd5ef))
             Text(t("配对信息由 Android Keystore 加密。无广告或分析上报；原生内核日志可能含设备信息，请勿分享原始 logcat 或认证网址。", "Pairing data is encrypted using Android Keystore. No advertising or analytics upload. Native logs may contain device details; do not share raw logcat or authorization URLs."),fontSize=12.sp,color=Color(0xffa9bed3))
             Text(t("本应用未实现公网 PSN 串流。网络 RTT 不是端到端输入延迟，统计平稳不保证所有游戏体验。", "Internet PSN streaming is not implemented. Network RTT is not end-to-end input latency; stable stats do not guarantee every game experience."),fontSize=12.sp,color=Color(0xffa9bed3))
