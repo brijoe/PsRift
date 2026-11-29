@@ -75,6 +75,8 @@ Use a temporary output directory; never replace a user's source or delete applic
 
 ## Android device checks
 
+Prefer `scripts/runDeviceCheck.py` for registered non-performance runners. It checks foreground state before building, after the build and before instrumentation. A resumed PsRift streaming/pairing Activity blocks every runner because instrumentation may restart its process. A foreground reference App blocks Activity-launching runners; explicitly no-Activity runners remain eligible. Unknown/partially unrecognized foreground records fail closed.18offline policy tests pass (`python3 scripts/testDeviceCheckPolicy.py`), and a read-only check of the RP6 reference-pairing foreground correctly blocked a UI test. This is a best-effort race reduction, not atomic ownership of the phone; manual commands below require the same safety checks.
+
 Build the app and test APK with a specific runner, install both on the explicitly authorized device, and run that registered runner:
 
 ```sh
