@@ -8,7 +8,7 @@ This file separates development changes from verified outcomes. A version headin
 
 - Passive capture is now explicitly `CAPTURED_NOT_CERTIFIED` with `playabilityCertified:false`. Report analysis separates missing evidence from zero fps, exposes long sampled stalls and counts intentional plus actual PCM silence.16deterministic report tests pass; no new playback-quality PASS is implied.
 
-- Added the upstream session-scoped Wi-Fi low-latency lease that was missing from PsRift.12host ownership tests pass; Android build passes, but installation/latency effect awaits an idle device and is not claimed as a fix.
+- Added the upstream session-scoped Wi-Fi low-latency lease that was missing from PsRift.12host ownership tests and8Android framework lease checks pass. The APK was updated in the background without switching Momiji's pairing page. The actual streaming/latency effect remains unverified and is not claimed as a fix.
 - Installed official Momiji1.1.4 side-by-side on RP6 for a [reference comparison](docs/ReferenceComparison.md). Pairing remains user-owned; no performance outcome from the reference app is yet established.
 
 - Audio/video stutter remains an active user-reported defect, not certified as fixed. The seamless-only60fps Surface hint matches upstream; subsequent rebuilt-JNI installation and passive playback are recorded separately from the earlier skipped install.
