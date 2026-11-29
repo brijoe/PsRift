@@ -59,4 +59,4 @@ with tempfile.TemporaryDirectory(prefix='PsRiftAudioUnlock-') as temp:
   result=subprocess.run([str(executable)],capture_output=True,text=True)
   print(name+': '+result.stdout.strip())
   if result.returncode!=expected:raise SystemExit('Unexpected fault-injection result')
-print('Confirmed pinned-source timeout lock leak and validated one-line fix. Packaged JNI remains unchanged.')
+print('Confirmed pinned-source timeout lock leak and validated one-line fix. This test does not modify the packaged JNI.')

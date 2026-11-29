@@ -53,23 +53,18 @@ The native hash check validates provenance only. It does not exercise networking
 Pure-Java policies can be run without Android or JUnit:
 
 ```sh
-testDir=$(mktemp -d)
-javac -d "$testDir" \
-  android/app/src/main/java/io/github/brijoe/psrift/SessionModel.java \
-  android/app/src/main/java/io/github/brijoe/psrift/stream/StreamInputGate.java \
-  android/app/src/main/java/io/github/brijoe/psrift/stream/BrowserChoicePolicy.java \
-  android/app/src/main/java/io/github/brijoe/psrift/stream/DpadState.java \
-  android/app/src/main/java/io/github/brijoe/psrift/stream/WakeCredential.java \
-  android/app/src/main/java/io/github/brijoe/psrift/stream/ConsoleReadyGate.java \
-  android/app/src/main/java/io/github/brijoe/psrift/stream/StreamChordArbiter.java \
-  android/app/src/main/java/io/github/brijoe/psrift/stream/VideoFit.java \
-  android/app/src/main/java/io/github/brijoe/psrift/stream/StreamTelemetry.java \
-  android/test/*.java
-for test in SessionModelTest StreamInputGateTest BrowserChoicePolicyTest \
-  DpadStateTest ConsoleReadyGateTest StreamUiInputTest StreamTelemetryTest; do
-  java -ea -cp "$testDir" "$test" || exit 1
-done
+bash scripts/testNativePolicy.sh
 ```
+
+The consolidated non-device regression entry point is:
+
+```sh
+python3 scripts/verifyDevelopment.py
+# Optional build-only gates, never device execution:
+ANDROID_HOME=/path/to/sdk python3 scripts/verifyDevelopment.py --android --linux-ui
+```
+
+On this ARM64 host, add `--aapt2 /root/android-sdk/native-arm64/aapt2`. All tools/dependencies must already be installed; the runner does not download tools, call ADB, install APKs or publish versions. It records source commit/dirty status, independent gate exit codes, durations and log hashes in `android/build/offlineRegression/report.json`. The combined ARM64 run passed19/19requested gates including Android compilation and Linux UI tests. This is not a hardware, audio-quality or playability certificate.
 
 Use a temporary output directory; never replace a user's source or delete application data to make a test pass. The set of test classes may grow; the release record must enumerate the actual suite executed, not copy an older count.
 
