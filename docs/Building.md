@@ -63,6 +63,9 @@ Instrumentation is selected with the `psRiftTestRunner` Gradle property. Build t
 
 ## Native backend provenance
 
+**Current packaged backend — explicit user rollback:** unmodified `lib/arm64-v8a/libchiaki-jni.so` from official Momiji1.1.4 APK, SHA256 `19b4d421bb3b4ef6733e19622eded41b10e91ecbde2747a49832042ce6e7f084`. The actual RP6-installed base.apk was pulled and its native entry hash matched. No native patches or extra diagnostics are active. `verifyNative.py` and BackendManifest now enforce this reference library. The source-rebuild description/table below are retained as historical investigation, not the current packaged artifact.
+
+
 Android JNI bindings and the native backend derive from **Momiji v1.1.4 / Chiaki**, pinned to commit:
 
 ```text

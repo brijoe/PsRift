@@ -4,7 +4,12 @@ This file separates development changes from verified outcomes. A version headin
 
 ## Unreleased — 0.3.0-preview.1
 
-### In development
+### Current rollback (user requested)
+
+- Restored the byte-identical official Momiji1.1.4 ARM64 JNI (`19b4d421…`) and reinstalled RP6 without uninstalling or clearing pairing data. Verified the native hash inside the actual installed APK;14JNI/backend checks passed. Native rebuild fixes/diagnostics and the buffer experiment are not active. No new stream or playability claim was made.
+- UI changes are preserved. No more native substitution, automatic streaming or version publication is implied by historical experiments below.
+
+### Historical development and investigations
 
 - Passive capture is now explicitly `CAPTURED_NOT_CERTIFIED` with `playabilityCertified:false`. Report analysis separates missing evidence from zero fps, exposes long sampled stalls and counts intentional plus actual PCM silence.16deterministic report tests pass; no new playback-quality PASS is implied.
 

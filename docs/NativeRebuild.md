@@ -1,4 +1,6 @@
-# Android native rebuild (development)
+# Android native rebuild (development history)
+
+**Current rollback:** at the user's explicit request, the packaged JNI is restored byte-for-byte from official Momiji1.1.4 (`19b4d421bb3b4ef6733e19622eded41b10e91ecbde2747a49832042ce6e7f084`). The source-built70a library and buffering experiments below are historical investigations, not the active packaged backend. Their native patches and additional diagnostic exports are not applied to the current library. Rebuild scripts are retained for history only; do not automatically substitute their output.
 
 ## Toolchain used
 

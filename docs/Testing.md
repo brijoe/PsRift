@@ -2,6 +2,10 @@
 
 A runnable binary, an accepted handshake, a rendered frame, audible sound and working physical controls are **separate results**. Test outcomes must identify the exact commit/version, platform, device and conditions. This page is the current evidence summary; older [implementation notes](实现状态.md) and [integration notes](真实串流接入.md) retain milestone history and can contain outdated “pending” descriptions.
 
+## Current native rollback
+
+At the user's explicit request, RP6 is restored to the unmodified official Momiji1.1.4 ARM64 JNI (`19b4d421bb3b4ef6733e19622eded41b10e91ecbde2747a49832042ce6e7f084`), replacing the rebuilt70a library. The installed APK was pulled and its library entry verified byte-for-byte.14backend checks passed, including reference JNI load and graceful absence of the experimental diagnostics export. No console session was started during rollback. Pairing/preferences were not cleared. Additional audio diagnostics below describe historical test builds and are unavailable with the restored native library. No stutter-fix claim is made.
+
 ## Current evidence
 
 | Area | Established evidence | Still not established |

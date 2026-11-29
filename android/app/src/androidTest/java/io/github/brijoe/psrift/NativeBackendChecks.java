@@ -20,8 +20,10 @@ public final class NativeBackendChecks extends Instrumentation {
             check(profile.getWidth()==1280,"JNI preset width");check(profile.getHeight()==720,"JNI preset height");
             check(profile.getMaxFPS()==60,"JNI fps");check(profile.getBitrate()==10000,"JNI bitrate kbps");
             java.lang.reflect.Method diagnostic=Class.forName("com.metallic.chiaki.lib.ChiakiNative").getDeclaredMethod("sessionGetDiagnostics",long.class,long[].class);diagnostic.setAccessible(true);
-            check(((Integer)diagnostic.invoke(null,0L,new long[16]))==0,"diagnostics null session rejected");
-            check(((Integer)diagnostic.invoke(null,0L,new long[4]))==0,"diagnostics short array rejected");
+            boolean diagnosticsUnavailable=false;
+            try { diagnostic.invoke(null,0L,new long[16]); }
+            catch(java.lang.reflect.InvocationTargetException error){if(error.getCause() instanceof UnsatisfiedLinkError)diagnosticsUnavailable=true;else throw error;}
+            check(diagnosticsUnavailable,"unmodified reference JNI has no experimental diagnostics export");
             ConnectVideoProfile hevc=ConnectVideoProfile.Companion.preset(VideoResolutionPreset.RES_1080P, VideoFPSPreset.FPS_60, Codec.CODEC_H265);
             check(hevc.getCodec()==Codec.CODEC_H265&&hevc.getMaxFPS()==60,"JNI HEVC profile preserves explicit codec");
             String state=PsnAuth.INSTANCE.newState();check(state.length()>=32,"random state");
