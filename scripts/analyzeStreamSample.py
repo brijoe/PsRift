@@ -6,10 +6,14 @@ import argparse
 import json
 import statistics
 from streamSampleMetrics import summarize
+from streamComparisonPolicy import compare_conditions
 
 p=argparse.ArgumentParser()
 p.add_argument('samples',nargs='+',type=Path)
 a=p.parse_args()
+if len(a.samples)==2:
+    conditions=compare_conditions(json.loads(a.samples[0].read_text()),json.loads(a.samples[1].read_text()))
+    print('Comparison conditions:',json.dumps(conditions,ensure_ascii=False))
 for path in a.samples:
     report=json.loads(path.read_text())
     print('\nSample:',path.name)

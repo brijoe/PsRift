@@ -21,10 +21,23 @@ public final class StreamPerformanceChecks extends Instrumentation {
     @Override public void onCreate(Bundle args){super.onCreate(args);if(args!=null)try{seconds=Math.max(30,Math.min(300,Integer.parseInt(args.getString("seconds","180"))));}catch(Exception ignored){}start();}
     private Object field(Activity a,String name)throws Exception{Field f=RealStreamActivity.class.getDeclaredField(name);f.setAccessible(true);return f.get(a);}
     private static Object metric(double value){return Double.isFinite(value)?value:JSONObject.NULL;}
+    private String nativeFingerprint()throws Exception {
+        java.security.MessageDigest digest=java.security.MessageDigest.getInstance("SHA-256");
+        try(java.util.zip.ZipFile apk=new java.util.zip.ZipFile(getTargetContext().getApplicationInfo().sourceDir)){
+            java.util.zip.ZipEntry entry=apk.getEntry("lib/arm64-v8a/libchiaki-jni.so");
+            if(entry==null)return "unavailable";
+            try(java.io.InputStream in=apk.getInputStream(entry)){byte[] buffer=new byte[65536];int count;while((count=in.read(buffer))!=-1)digest.update(buffer,0,count);}
+        }
+        StringBuilder value=new StringBuilder();for(byte b:digest.digest())value.append(String.format(java.util.Locale.ROOT,"%02x",b&255));return value.toString();
+    }
     @Override public void onStart(){
         Bundle result=new Bundle();Activity activity=null;int exit=0;
         try{
             if(!new ConsoleStore(getTargetContext()).isPaired())throw new IllegalStateException("not-paired");
+            String nativeSha256=nativeFingerprint();
+            android.content.SharedPreferences preferences=getTargetContext().getSharedPreferences("psRiftPreferences",0);
+            io.github.brijoe.psrift.stream.StreamProfile requested=io.github.brijoe.psrift.stream.StreamProfile.fromPreference(preferences.getString("picture","BALANCED"));
+            String requestedCodec=preferences.getString("videoCodec","H264");
             activity=startActivitySync(new Intent().setClassName(getTargetContext().getPackageName(),RealStreamActivity.class.getName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             waitForIdleSync();final Activity target=activity;
             long start=SystemClock.elapsedRealtime(),firstFrameAt=0;JSONArray samples=new JSONArray(),nativeSamples=new JSONArray();
@@ -45,7 +58,9 @@ public final class StreamPerformanceChecks extends Instrumentation {
                 .put("wifiLowLatencyLockHeld",((io.github.brijoe.psrift.stream.StreamWifiLock)field(target,"streamWifiLock")).isHeld())
                 .put("scene","Current console scene; game and motion not controlled")
                 .put("targetProfile",getTargetContext().getSharedPreferences("psRiftPreferences",0).getString("picture","BALANCED"))
-                .put("requestedCodec",getTargetContext().getSharedPreferences("psRiftPreferences",0).getString("videoCodec","H264"))
+                .put("requestedCodec",requestedCodec)
+                .put("requestedWidth",requested.width).put("requestedHeight",requested.height).put("requestedFps",requested.fps).put("requestedBitrateKbps",requested.bitrateKbps)
+                .put("nativeSha256",nativeSha256).put("sceneControlled",false).put("networkConditionsControlled",false)
                 .put("lastQuitCode",field(target,"lastQuitCode")).put("terminal",field(target,"terminal")).put("finalStatus",((android.widget.TextView)field(target,"status")).getText().toString())
                 .put("durationMs",SystemClock.elapsedRealtime()-start).put("firstMeasuredFpsAfterMs",firstFrameAt==0?JSONObject.NULL:firstFrameAt-start)
                 .put("nativeDiagnosticsSchema",diagnostics.snapshot()==null?0:diagnostics.snapshot().length>=20?2:1).put("nativeSamples",nativeSamples)

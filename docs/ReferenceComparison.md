@@ -17,6 +17,10 @@ Reference first sign-in and console pairing are user-owned. Do not copy PsRift e
 
 The user must confirm audible quality; numeric decode/loss counters do not mean the assistant heard it. Rendered fps is not game-engine fps, and connection RTT is not end-to-end input latency. Reject any supposed fix that merely suppresses underrun counts while increasing intentional silence.
 
+## Metadata required for numerical comparisons
+
+New PsRift capture records exact requested width/height/fps/bitrate/codec and hashes the native library entry from the installed APK before starting the session. It does not infer library identity from a version label. Scene and network control remain explicitly false for passive uncontrolled captures. `scripts/streamComparisonPolicy.py` has15deterministic checks and is invoked by the analyzer when given two sample paths: absent metadata, mismatched configurations, uncontrolled scene/network or missing native fingerprints prevent a controlled-comparison claim. Distinct native fingerprints are reported separately. No automatic numeric winner or playability certificate is produced. Existing historical samples are not retroactively assigned missing metadata.
+
 ## Explicit codec control
 
 PsRift now exposes H264(default) and optional H265/HEVC in Settings, without changing resolution/bitrate. It checks the reported decoder size/rate capability before accepting HEVC and again before session start; Android29+ filters for hardware-accelerated candidates. A capability report is not proof that the native decoder selects that candidate, successfully decodes, or offers low latency. No HDR choice is enabled. Unsupported selection is not silently substituted; the user is told to return to H264.
