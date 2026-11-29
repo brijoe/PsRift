@@ -87,6 +87,7 @@ ApplicationWindow {
                     "missing-backend": window.t("未找到 Chiaki-ng。请先从 Flathub 安装或选择可执行文件。", "Chiaki-ng not found. Install from Flathub or select its executable."),
                     "launch-failed": window.t("无法启动后端，请检查路径与权限。", "Cannot start backend. Check its path and permissions."),
                     "already-running": window.t("后端已交接，请先在后端结束再确认返回。", "Backend was handed off. End there before confirming return."),
+                    "listing": window.t("正在读取后端注册名称…", "Reading backend registrations…"),
                     "list-failed": window.t("读取失败，请先在后端完成注册并核对版本。", "Cannot read names. Register in the backend and check its version."),
                     "names-ready": window.t("已读取名称；请核对主机地址。", "Names loaded. Verify the console address."),
                     "no-registrations": window.t("未找到注册记录，请先打开后端配对。", "No registrations found. Open the backend to pair first.")

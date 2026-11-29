@@ -32,6 +32,7 @@ private:
   QString statusCode="idle";
   QStringList names;
   QByteArray listOutput;
+  bool listFailed=false;
   quint64 listGeneration=0;
   QTimer pollTimer;
   SDL_GameController *controller=nullptr;

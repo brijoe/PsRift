@@ -15,10 +15,11 @@ static psrift::LaunchRequest request(bool flatpak,const QString &executable,cons
   psrift::LaunchRequest r;r.flatpak=flatpak;r.executable=executable.toStdString();r.profile=profile.toStdString();return r;
 }
 Launcher::Launcher(QObject *parent):QObject(parent){
-  connect(&listProcess,&QProcess::readyReadStandardOutput,this,[this]{listOutput+=listProcess.readAllStandardOutput();if(listOutput.size()>65536){listProcess.kill();listOutput.clear();}});
-  connect(&listProcess,&QProcess::errorOccurred,this,[this](QProcess::ProcessError){statusCode="list-failed";emit changed();});
+  connect(&listProcess,&QProcess::readyReadStandardOutput,this,[this]{listOutput+=listProcess.readAllStandardOutput();if(listOutput.size()>65536){listFailed=true;listProcess.kill();listOutput.clear();}});
+  connect(&listProcess,&QProcess::errorOccurred,this,[this](QProcess::ProcessError){listFailed=true;names.clear();statusCode="list-failed";emit changed();});
   connect(&listProcess,qOverload<int,QProcess::ExitStatus>(&QProcess::finished),this,[this](int exit,QProcess::ExitStatus status){
-    names.clear();if(exit==0&&status==QProcess::NormalExit){for(const auto &n:psrift::parseRegisteredNames(listOutput.toStdString()))names.append(QString::fromStdString(n));statusCode=names.isEmpty()?"no-registrations":"names-ready";}else statusCode="list-failed";
+    listOutput+=listProcess.readAllStandardOutput();if(listOutput.size()>65536)listFailed=true;
+    names.clear();if(!listFailed&&exit==0&&status==QProcess::NormalExit){for(const auto &n:psrift::parseRegisteredNames(listOutput.toStdString()))names.append(QString::fromStdString(n));statusCode=names.isEmpty()?"no-registrations":"names-ready";}else statusCode="list-failed";
     listOutput.clear();emit changed();
   });
   listProcess.setStandardErrorFile(QProcess::nullDevice());
@@ -26,6 +27,7 @@ Launcher::Launcher(QObject *parent):QObject(parent){
 }
 Launcher::~Launcher(){
   // Never terminate the streaming backend; it owns its session and safe disconnect UI.
+  if(listProcess.state()!=QProcess::NotRunning){listFailed=true;listProcess.kill();listProcess.waitForFinished(500);}
   if(controller)SDL_GameControllerClose(controller);
   SDL_QuitSubSystem(SDL_INIT_GAMECONTROLLER);
 }
@@ -54,8 +56,8 @@ void Launcher::launch(bool f,const QString&e,const QString&n,const QString&h,con
 void Launcher::setup(bool f,const QString&e,const QString&p){auto r=request(f,e,p);auto cmd=psrift::buildSetup(r);if(!cmd){start(cmd);return;}if(available(r))start(cmd);}
 void Launcher::refreshNames(bool f,const QString&e,const QString&p){
   auto r=request(f,e,p);auto cmd=psrift::buildSetup(r);if(!cmd){start(cmd);return;}if(!available(r)||listProcess.state()!=QProcess::NotRunning)return;
-  QStringList args;for(const auto&a:cmd.arguments)args.append(QString::fromStdString(a));args.append("list");listOutput.clear();const auto generation=++listGeneration;listProcess.start(QString::fromStdString(cmd.program),args);
-  QTimer::singleShot(5000,&listProcess,[this,generation]{if(generation==listGeneration&&listProcess.state()!=QProcess::NotRunning){listProcess.kill();statusCode="list-failed";emit changed();}});
+  QStringList args;for(const auto&a:cmd.arguments)args.append(QString::fromStdString(a));args.append("list");listFailed=false;names.clear();listOutput.clear();statusCode="listing";emit changed();const auto generation=++listGeneration;listProcess.start(QString::fromStdString(cmd.program),args);
+  QTimer::singleShot(5000,&listProcess,[this,generation]{if(generation==listGeneration&&listProcess.state()!=QProcess::NotRunning){listFailed=true;listProcess.kill();statusCode="list-failed";emit changed();}});
 }
 void Launcher::backendReturned(){handedOff=false;statusCode="idle";emit changed();}
 void Launcher::savePreferences(bool f,const QString&e,const QString&n,const QString&h,const QString&p,const QString&l){

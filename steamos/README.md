@@ -75,7 +75,9 @@ QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QV4_FORCE_INTERPRETER=1 QML_
 
 Runtime packages also include `qml6-module-qtquick-templates`, `qml6-module-qtqml` and `qml6-module-qtqml-models`. QML JIT executable memory was unavailable in proot, so interpreter mode was used rather than changing system permissions.
 
-The no-Qt test suite checks exact verified argv order, explicit consent, option/control-character rejection, IPv6/hostname inputs, native path validation, shell-metacharacter-as-data safety and registered-name parsing. SDL/QML/runtime behavior requires further tests.
+The no-Qt test suite checks exact verified argv order, explicit consent, option/control-character rejection, IPv6/hostname inputs, native path validation, shell-metacharacter-as-data safety and registered-name parsing.
+
+The Qt-enabled `launcherProcess` integration test also passed on this ARM64 host: it uses an actual child executable as a fake registration backend and checks literal argv, name parsing/deduplication, clearing stale results, nonzero exit, output over64KiB, a5s timeout, recovery, and destructor cleanup. It never connects to a console or starts a real streaming backend. The CTest suite now has2passing targets. A listing failure remains failure even if a killed/oversized subprocess later exits0; closing the launcher only reaps its enumeration process, not a detached stream. Physical SDL navigation, real Chiaki-ng handoff and SteamOS hardware still require testing.
 
 ## Roadmap / not implemented
 
